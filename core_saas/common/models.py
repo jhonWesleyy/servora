@@ -27,7 +27,7 @@ class TenantScopedModel(BaseModel):
 
     The default manager is intentionally unscoped (admin, migrations, internal
     jobs). Request-facing code must go through `for_tenant()` or
-    `common.views.TenantScopedViewSet`, which applies it automatically.
+    `common.views.TenantScopedMixin`, which applies it automatically.
     """
 
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="+")

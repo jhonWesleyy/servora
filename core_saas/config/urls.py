@@ -19,6 +19,8 @@ api_v1 = [
     path("tenant/", CurrentTenantView.as_view(), name="current-tenant"),
     path("crm/", include("crm.urls")),
     path("scheduling/", include("scheduling.urls")),
+    path("quotes/", include("quotes.urls")),
+    path("work-orders/", include("work_orders.urls")),
     *router.urls,
 ]
 

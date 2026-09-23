@@ -44,3 +44,17 @@ class Tenant(BaseModel):
     @property
     def tzinfo(self):
         return ZoneInfo(self.timezone)
+
+
+class TenantSequence(models.Model):
+    """Per-tenant counters for human-facing numbers (quote #12, work order #34)."""
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=50)
+    value = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["tenant", "key"], name="unique_sequence_per_tenant")]
+
+    def __str__(self):
+        return f"{self.tenant} {self.key}={self.value}"

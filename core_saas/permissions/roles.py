@@ -28,11 +28,27 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "scheduling.view",
             "scheduling.manage",
             "scheduling.configure",
+            "quotes.view",
+            "quotes.manage",
+            "work_orders.view",
+            "work_orders.manage",
         }
     ),
-    # Front desk and professionals: day-to-day customers and appointments,
-    # but not the service catalog, professionals or working hours.
-    Role.STAFF: frozenset({"tenant.view", "crm.view", "crm.manage", "scheduling.view", "scheduling.manage"}),
+    # Front desk and professionals: day-to-day customers, appointments, quotes
+    # and work orders, but not the service catalog, professionals or working hours.
+    Role.STAFF: frozenset(
+        {
+            "tenant.view",
+            "crm.view",
+            "crm.manage",
+            "scheduling.view",
+            "scheduling.manage",
+            "quotes.view",
+            "quotes.manage",
+            "work_orders.view",
+            "work_orders.manage",
+        }
+    ),
 }
 
 

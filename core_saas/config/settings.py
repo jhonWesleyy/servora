@@ -45,6 +45,8 @@ INSTALLED_APPS = [
     "audit",
     "crm",
     "scheduling",
+    "quotes",
+    "work_orders",
     "integrations",
 ]
 
