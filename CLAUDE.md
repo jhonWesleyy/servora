@@ -34,7 +34,9 @@ uv run python manage.py makemigrations --check --dry-run
 - Scheduling: `scheduling/services.py::check_slot` is the only place that decides whether a booking fits (active pro/service, pro offers service, inside working hours in the tenant's `timezone`, no time off, no overlap). A Postgres `ExclusionConstraint` (btree_gist) is the race-proof backstop; wrap appointment writes in `booking_conflict_guard()`. `ends_at` and `price` are computed server-side. Status changes go through `Appointment.transition_to` and are audited.
 - CRM: phones are stored as digits with country code (`crm.models.normalize_phone`, BR numbers get `55`) so Messaging can match WhatsApp numbers; unique per tenant. Communication consent is one row per customer+channel, with history in the audit log.
 - Record critical events with `audit.services.record(action, target=..., changes=..., request=...)`; `AuditLog` is read-only in the admin.
-- API is versioned under `/api/v1/`; DRF uses session auth for now (frontend auth strategy not decided yet). Every change to tenant isolation needs a test proving cross-tenant access fails (see `tenants/tests.py`).
+- API is versioned under `/api/v1/`.
+- Auth (`identity/auth.py`, simplejwt): `POST auth/login/` returns `{"access"}` (15 min; SPA keeps it in memory, sends `Authorization: Bearer`) and sets the refresh token **only** as an httpOnly cookie scoped to `/api/v1/auth/`; `auth/refresh/` rotates it (old one blacklisted), `auth/logout/` blacklists it. The SPA must call with `credentials: "include"` and refresh on page load / on 401. Login is throttled (`auth_login` scope) and audited, including failures. Session auth and `/api-auth/` exist only when `DEBUG` (browsable API). CORS origins come from `DJANGO_CORS_ALLOWED_ORIGINS`; `X-Tenant-ID` is an allowed header.
+- Every change to tenant isolation needs a test proving cross-tenant access fails (see `tenants/tests.py`).
 
 ## Design docs
 

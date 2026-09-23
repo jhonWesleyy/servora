@@ -1,15 +1,20 @@
+from django.conf import settings
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from identity.api import MemberViewSet, MeView
+from identity.auth import LoginView, LogoutView, RefreshView
 from tenants.api import CurrentTenantView
 
 router = DefaultRouter()
 router.register("members", MemberViewSet, basename="member")
 
 api_v1 = [
+    path("auth/login/", LoginView.as_view(), name="auth-login"),
+    path("auth/refresh/", RefreshView.as_view(), name="auth-refresh"),
+    path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("me/", MeView.as_view(), name="me"),
     path("tenant/", CurrentTenantView.as_view(), name="current-tenant"),
     path("crm/", include("crm.urls")),
@@ -26,5 +31,8 @@ urlpatterns = [
     path("health/", health, name="health"),
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_v1)),
-    path("api-auth/", include("rest_framework.urls")),
 ]
+
+if settings.DEBUG:
+    # Browsable API login (session auth is enabled only in DEBUG).
+    urlpatterns.append(path("api-auth/", include("rest_framework.urls")))

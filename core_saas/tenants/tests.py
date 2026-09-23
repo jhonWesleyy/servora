@@ -9,7 +9,7 @@ URL = "/api/v1/tenant/"
 
 
 def test_requires_authentication(client):
-    assert client.get(URL).status_code == 403
+    assert client.get(URL).status_code == 401
 
 
 def test_requires_tenant_header(tenant, make_member, api_for):
