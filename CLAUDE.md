@@ -4,7 +4,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). The repository currently contains **only design documentation** — no application code, build tooling, or tests exist yet. There are no build/lint/test commands to run. When scaffolding code, follow the decisions in `docs/` and update this file with the real commands once they exist.
+AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core foundation exists in `core_saas/`; the FastAPI service and the frontend do not exist yet.
+
+## Commands
+
+Postgres runs via Docker Compose at the repo root. Python deps are managed with `uv` (Python 3.12, Django 5.2 LTS). Run Django/pytest/ruff commands from `core_saas/`, which needs a `.env` (copy `.env.example` and set `DJANGO_SECRET_KEY`).
+
+```bash
+docker compose up -d --wait                         # from repo root: start Postgres
+uv sync                                             # install deps
+uv run python manage.py migrate
+uv run python manage.py runserver
+uv run python manage.py createsuperuser             # internal admin at /admin/
+uv run pytest                                       # all tests (needs Postgres running)
+uv run pytest tenants/tests.py::test_member_reads_current_tenant   # single test
+uv run ruff check . && uv run ruff format .
+uv run python manage.py makemigrations --check --dry-run
+```
+
+## Django Core conventions (`core_saas/`)
+
+- Apps live directly under `core_saas/` (`tenants`, `identity`, `permissions`, `audit`, plus `common` for shared bases); `config/` holds settings/urls. Settings are a single env-driven `config/settings.py`. Domain apps from `docs/architecture.md` (crm, scheduling, quotes, work_orders, billing, integrations) are added as needed, not pre-created empty.
+- Every model inherits `common.models.BaseModel` (UUID pk, timestamps). Business tables inherit `TenantScopedModel` (mandatory `tenant` FK, `.for_tenant()` queryset). Its default manager is deliberately unscoped, so request-facing code must scope explicitly.
+- Tenant APIs: the client sends `X-Tenant-ID`; `permissions.drf.IsTenantMember` accepts it only if the user has an active `Membership` in an active tenant, then sets `request.tenant` / `request.membership`. Viewsets over tenant data use `common.views.TenantScopedMixin` (listed **first** in bases), which filters querysets and sets `tenant` on create; non-queryset tenant views use `TenantAPIMixin`. Serializers must never expose `tenant` as writable.
+- Authorization: each tenant view declares `tenant_permissions = {"read": "<module>.view", "write": "<module>.manage"}`; role → permission codes live in `permissions/roles.py` (`owner`/`admin`/`staff`, fixed in code for now). New modules add their codes there.
+- `User` (in `identity`) logs in by e-mail and is global; tenant access is only through `Membership`. `is_staff`/`is_superuser` mean the internal SaaS team (Django admin = `admin_panel` for now), never a tenant's employees.
+- Record critical events with `audit.services.record(action, target=..., changes=..., request=...)`; `AuditLog` is read-only in the admin.
+- API is versioned under `/api/v1/`; DRF uses session auth for now (frontend auth strategy not decided yet). Every change to tenant isolation needs a test proving cross-tenant access fails (see `tenants/tests.py`).
 
 Source of truth for design (written in Portuguese):
 - `docs/architecture.md` — full architecture, module breakdown, service boundaries, multi-tenancy, LGPD, AI policy, phased roadmap.
