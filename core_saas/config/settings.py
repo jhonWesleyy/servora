@@ -24,6 +24,8 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("DJANGO_CSRF_TRUSTED_ORIGINS")
+# Shared secret other AtendePro services use to call /internal/v1/ (see integrations/internal.py).
+INTERNAL_SERVICE_TOKEN = env("INTERNAL_SERVICE_TOKEN")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -43,6 +45,7 @@ INSTALLED_APPS = [
     "audit",
     "crm",
     "scheduling",
+    "integrations",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,36 @@
+import uuid
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base, TimestampMixin
+
+
+class EventStatus(StrEnum):
+    RECEIVED = "received"
+    PROCESSED = "processed"
+    IGNORED = "ignored"  # authentic event with nothing to do (e.g. delivery receipt)
+    FAILED = "failed"
+
+
+class WebhookEvent(TimestampMixin, Base):
+    """Every authenticated inbound event: technical log and idempotency key.
+
+    Requests with an unknown key or a bad signature are rejected before
+    anything is stored.
+    """
+
+    __tablename__ = "webhook_events"
+    __table_args__ = (UniqueConstraint("channel_account_id", "external_event_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    channel_account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channel_accounts.id"))
+    external_event_id: Mapped[str] = mapped_column(String(150))
+    status: Mapped[str] = mapped_column(String(10), default=EventStatus.RECEIVED)
+    error: Mapped[str | None] = mapped_column(Text)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    processed_at: Mapped[datetime | None]

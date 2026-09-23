@@ -31,6 +31,8 @@ urlpatterns = [
     path("health/", health, name="health"),
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_v1)),
+    # Service-to-service only; block at the proxy/network level in production.
+    path("internal/v1/", include("integrations.urls")),
 ]
 
 if settings.DEBUG:

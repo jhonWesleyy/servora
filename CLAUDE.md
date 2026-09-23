@@ -4,11 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core exists in `core_saas/` (foundation + `crm` + `scheduling`); the FastAPI service and the frontend do not exist yet.
+AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core exists in `core_saas/` (foundation, `crm`, `scheduling`, JWT auth, internal API); the FastAPI Messaging & AI skeleton exists in `messaging_ai/`; the frontend does not exist yet.
 
 ## Commands
 
-Postgres runs via Docker Compose at the repo root. Python deps are managed with `uv` (Python 3.12, Django 5.2 LTS). Run Django/pytest/ruff commands from `core_saas/`, which needs a `.env` (copy `.env.example` and set `DJANGO_SECRET_KEY`).
+Postgres runs via Docker Compose at the repo root (one cluster, one database per service; `docker/postgres/init.sql` creates the messaging databases on a fresh volume). Both services use `uv` with Python 3.12 and each needs its own `.env` (copy `.env.example`); `INTERNAL_SERVICE_TOKEN` must match in both.
+
+### Django Core (`core_saas/`, Django 5.2 LTS)
 
 ```bash
 docker compose up -d --wait                         # from repo root: start Postgres
@@ -22,9 +24,22 @@ uv run ruff check . && uv run ruff format .
 uv run python manage.py makemigrations --check --dry-run
 ```
 
+### Messaging & AI (`messaging_ai/`, FastAPI + SQLAlchemy async + Alembic)
+
+```bash
+uv run uvicorn app.main:app --reload --port 8001
+uv run alembic upgrade head
+uv run alembic revision --autogenerate -m "..."    # then review the file
+uv run alembic check                                # models vs migrations
+uv run pytest                                       # uses atendepro_messaging_test (schema built from models)
+uv run pytest tests/test_webhooks.py::test_duplicate_event_is_ingested_once
+uv run ruff check . && uv run ruff format .
+uv run python -m app.cli create-channel-account --tenant-id <uuid> --name "..."   # prints webhook URL + HMAC secret
+```
+
 ## Django Core conventions (`core_saas/`)
 
-- Apps live directly under `core_saas/` (`tenants`, `identity`, `permissions`, `audit`, `crm`, `scheduling`, plus `common` for shared bases); `config/` holds settings/urls. Settings are a single env-driven `config/settings.py`. Remaining domain apps from `docs/architecture.md` (quotes, work_orders, billing, integrations) are added as needed, not pre-created empty. Each app exposes `api.py` (serializers + views) and `urls.py`, mounted at `/api/v1/<app>/`.
+- Apps live directly under `core_saas/` (`tenants`, `identity`, `permissions`, `audit`, `crm`, `scheduling`, `integrations`, plus `common` for shared bases); `config/` holds settings/urls. Settings are a single env-driven `config/settings.py`. Remaining domain apps from `docs/architecture.md` (quotes, work_orders, billing) are added as needed, not pre-created empty. Each app exposes `api.py` (serializers + views) and `urls.py`, mounted at `/api/v1/<app>/`.
 - Every model inherits `common.models.BaseModel` (UUID pk, timestamps). Business tables inherit `TenantScopedModel` (mandatory `tenant` FK, `.for_tenant()` queryset). Its default manager is deliberately unscoped, so request-facing code must scope explicitly.
 - Tenant APIs: the client sends `X-Tenant-ID`; `permissions.drf.IsTenantMember` accepts it only if the user has an active `Membership` in an active tenant, then sets `request.tenant` / `request.membership`. Viewsets over tenant data use `common.views.TenantScopedMixin` (listed **first** in bases), which filters querysets and sets `tenant` on create; non-queryset tenant views use `TenantAPIMixin`. Serializers must never expose `tenant` as writable, and every writable FK/M2M to a tenant-scoped model must use `common.serializers.TenantPrimaryKeyRelatedField` (a plain `PrimaryKeyRelatedField` would accept another tenant's IDs). Read UUID query params with `common.views.uuid_param` (400 instead of 500).
 - Authorization: each tenant view declares `tenant_permissions = {"read": "<module>.view", "write": "<module>.manage"}`; role → permission codes live in `permissions/roles.py` (`owner`/`admin`/`staff`, fixed in code for now). New modules add their codes there.
@@ -36,13 +51,23 @@ uv run python manage.py makemigrations --check --dry-run
 - Record critical events with `audit.services.record(action, target=..., changes=..., request=...)`; `AuditLog` is read-only in the admin.
 - API is versioned under `/api/v1/`.
 - Auth (`identity/auth.py`, simplejwt): `POST auth/login/` returns `{"access"}` (15 min; SPA keeps it in memory, sends `Authorization: Bearer`) and sets the refresh token **only** as an httpOnly cookie scoped to `/api/v1/auth/`; `auth/refresh/` rotates it (old one blacklisted), `auth/logout/` blacklists it. The SPA must call with `credentials: "include"` and refresh on page load / on 401. Login is throttled (`auth_login` scope) and audited, including failures. Session auth and `/api-auth/` exist only when `DEBUG` (browsable API). CORS origins come from `DJANGO_CORS_ALLOWED_ORIGINS`; `X-Tenant-ID` is an allowed header.
+- Internal API for other services lives in `integrations/internal.py`, mounted at `/internal/v1/` (not under `/api/v1/`): `InternalAPIView` authenticates with the shared `INTERNAL_SERVICE_TOKEN`, never user JWTs; callers pass `tenant_id` explicitly. Current contract: `POST customers/resolve/` (find by phone or create lead, audited).
 - Every change to tenant isolation needs a test proving cross-tenant access fails (see `tenants/tests.py`).
+
+## Messaging & AI conventions (`messaging_ai/`)
+
+- Package `app/`, one subpackage per module from `docs/architecture.md` as it becomes needed (currently `channels`, `conversations`, `integration_logs`, `webhooks`). Import every model in `app/models.py` so Alembic/tests see it.
+- Own database (`atendepro_messaging`); Core data (`tenant_id`, `customer_id`) are plain UUID columns, no cross-DB FKs. Anything owned by the Core goes through `app/core_client.py` (`CoreClient`, `CoreDep`); it raises `CoreError`, and callers must degrade gracefully (never drop an inbound message because the Core is down).
+- Webhooks: `POST /webhooks/{webhook_key}` → `ChannelAccount` (gives `tenant_id`) → adapter verifies HMAC → adapter parses to `InboundEvent`s → `webhooks/service.py::ingest_events`. Idempotency via unique `(channel_account_id, external_event_id)` with `ON CONFLICT DO NOTHING`; each event is processed in a savepoint and logged in `webhook_events`. Unauthenticated requests store nothing.
+- New channels implement the `ChannelAdapter` protocol (`app/channels/base.py`) and register in `app/channels/registry.py`; accounts of unregistered channels answer 501. Only `generic` exists now.
+- Channel secrets use the `EncryptedString` column type (Fernet, `ENCRYPTION_KEY`); `migrations/env.py` renders it as `sa.String` so migrations don't import app types.
+- Dependencies use `Annotated` aliases (`SessionDep`, `CoreDep`). Tests override `get_core_client` with a fake; `tests/conftest.py` sets env vars before importing `app` because the engine is created at import time.
 
 ## Design docs
 
 Source of truth for design (written in Portuguese):
 - `docs/architecture.md` — full architecture, module breakdown, service boundaries, multi-tenancy, LGPD, AI policy, phased roadmap.
-- `docs/adr/` — Architecture Decision Records. `0001` records the hybrid Django + FastAPI decision. Record new significant decisions as new numbered ADRs in the same format (Status / Contexto / Decisao / Consequencias / Alternativas).
+- `docs/adr/` — Architecture Decision Records. `0001` records the hybrid Django + FastAPI decision; `0002` the per-service database, internal API contract and service token. Record new significant decisions as new numbered ADRs in the same format (Status / Contexto / Decisao / Consequencias / Alternativas).
 
 ## Planned architecture
 
