@@ -12,6 +12,8 @@ router.register("members", MemberViewSet, basename="member")
 api_v1 = [
     path("me/", MeView.as_view(), name="me"),
     path("tenant/", CurrentTenantView.as_view(), name="current-tenant"),
+    path("crm/", include("crm.urls")),
+    path("scheduling/", include("scheduling.urls")),
     *router.urls,
 ]
 

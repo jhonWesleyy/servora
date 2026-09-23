@@ -8,7 +8,7 @@ from tenants.models import Tenant
 class TenantSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tenant
-        fields = ["id", "name", "slug", "niche", "settings", "created_at"]
+        fields = ["id", "name", "slug", "niche", "timezone", "settings", "created_at"]
         read_only_fields = ["id", "slug", "niche", "created_at"]
 
 

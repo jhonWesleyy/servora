@@ -17,8 +17,22 @@ ALL = "*"
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     Role.OWNER: frozenset({ALL}),
-    Role.ADMIN: frozenset({"tenant.view", "tenant.manage", "members.view", "members.manage"}),
-    Role.STAFF: frozenset({"tenant.view"}),
+    Role.ADMIN: frozenset(
+        {
+            "tenant.view",
+            "tenant.manage",
+            "members.view",
+            "members.manage",
+            "crm.view",
+            "crm.manage",
+            "scheduling.view",
+            "scheduling.manage",
+            "scheduling.configure",
+        }
+    ),
+    # Front desk and professionals: day-to-day customers and appointments,
+    # but not the service catalog, professionals or working hours.
+    Role.STAFF: frozenset({"tenant.view", "crm.view", "crm.manage", "scheduling.view", "scheduling.manage"}),
 }
 
 

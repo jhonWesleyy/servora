@@ -1,3 +1,6 @@
+import uuid
+
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 
 from permissions.drf import HasTenantPermission, IsTenantMember
@@ -27,3 +30,14 @@ class TenantScopedMixin(TenantAPIMixin):
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.tenant)
+
+
+def uuid_param(request, name):
+    """Read an optional UUID query param; a malformed value is a 400, not a 500."""
+    value = request.query_params.get(name)
+    if not value:
+        return None
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        raise ValidationError({name: "UUID inválido."}) from None

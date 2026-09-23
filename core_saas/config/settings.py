@@ -29,12 +29,15 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     "rest_framework",
     "common",
     "tenants",
     "identity",
     "permissions",
     "audit",
+    "crm",
+    "scheduling",
 ]
 
 MIDDLEWARE = [
@@ -105,4 +108,5 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
+    "EXCEPTION_HANDLER": "common.exceptions.exception_handler",
 }

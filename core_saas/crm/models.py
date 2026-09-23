@@ -1,0 +1,101 @@
+import re
+
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import Q
+
+from common.models import TenantScopedModel
+
+
+def normalize_phone(value):
+    """Store phones as digits with country code, so Messaging can match WhatsApp numbers.
+
+    Brazilian numbers typed without country code (10-11 digits) get `55`.
+    """
+    digits = re.sub(r"\D", "", value or "")
+    if not digits:
+        return ""
+    if len(digits) in (10, 11):
+        digits = f"55{digits}"
+    if not 12 <= len(digits) <= 15:
+        raise ValidationError("Telefone inválido.")
+    return digits
+
+
+class Tag(TenantScopedModel):
+    name = models.CharField(max_length=50)
+    color = models.CharField(max_length=7, blank=True, help_text="Hex, ex.: #1E88E5")
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "name"], name="unique_tag_name_per_tenant")]
+
+    def __str__(self):
+        return self.name
+
+
+class CustomerStatus(models.TextChoices):
+    LEAD = "lead", "Lead"
+    ACTIVE = "active", "Cliente"
+    INACTIVE = "inactive", "Inativo"
+
+
+class CustomerSource(models.TextChoices):
+    MANUAL = "manual", "Cadastro manual"
+    WALK_IN = "walk_in", "Balcão"
+    WHATSAPP = "whatsapp", "WhatsApp"
+    INSTAGRAM = "instagram", "Instagram"
+    REFERRAL = "referral", "Indicação"
+    OTHER = "other", "Outro"
+
+
+class Customer(TenantScopedModel):
+    """A lead or customer of the tenant. Leads are customers with status `lead`."""
+
+    full_name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=15, blank=True)
+    email = models.EmailField(blank=True)
+    birth_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=CustomerStatus.choices, default=CustomerStatus.ACTIVE)
+    source = models.CharField(max_length=10, choices=CustomerSource.choices, default=CustomerSource.MANUAL)
+    notes = models.TextField(blank=True)
+    tags = models.ManyToManyField(Tag, blank=True, related_name="customers")
+
+    class Meta:
+        ordering = ["full_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "phone"], condition=~Q(phone=""), name="unique_customer_phone_per_tenant"
+            ),
+        ]
+
+    def __str__(self):
+        return self.full_name
+
+
+class Channel(models.TextChoices):
+    WHATSAPP = "whatsapp", "WhatsApp"
+    INSTAGRAM = "instagram", "Instagram"
+    EMAIL = "email", "E-mail"
+    SMS = "sms", "SMS"
+
+
+class CommunicationConsent(TenantScopedModel):
+    """Current LGPD consent of a customer for one channel.
+
+    No row means no consent. The history of changes lives in the audit log
+    (`crm.consent_changed`).
+    """
+
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="consents")
+    channel = models.CharField(max_length=10, choices=Channel.choices)
+    granted = models.BooleanField()
+    source = models.CharField(max_length=100, blank=True, help_text="Onde/como o consentimento foi obtido.")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["customer", "channel"], name="unique_consent_per_channel"),
+        ]
+
+    def __str__(self):
+        return f"{self.customer} / {self.channel}: {'sim' if self.granted else 'não'}"

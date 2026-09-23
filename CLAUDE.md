@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core foundation exists in `core_saas/`; the FastAPI service and the frontend do not exist yet.
+AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core exists in `core_saas/` (foundation + `crm` + `scheduling`); the FastAPI service and the frontend do not exist yet.
 
 ## Commands
 
@@ -24,13 +24,19 @@ uv run python manage.py makemigrations --check --dry-run
 
 ## Django Core conventions (`core_saas/`)
 
-- Apps live directly under `core_saas/` (`tenants`, `identity`, `permissions`, `audit`, plus `common` for shared bases); `config/` holds settings/urls. Settings are a single env-driven `config/settings.py`. Domain apps from `docs/architecture.md` (crm, scheduling, quotes, work_orders, billing, integrations) are added as needed, not pre-created empty.
+- Apps live directly under `core_saas/` (`tenants`, `identity`, `permissions`, `audit`, `crm`, `scheduling`, plus `common` for shared bases); `config/` holds settings/urls. Settings are a single env-driven `config/settings.py`. Remaining domain apps from `docs/architecture.md` (quotes, work_orders, billing, integrations) are added as needed, not pre-created empty. Each app exposes `api.py` (serializers + views) and `urls.py`, mounted at `/api/v1/<app>/`.
 - Every model inherits `common.models.BaseModel` (UUID pk, timestamps). Business tables inherit `TenantScopedModel` (mandatory `tenant` FK, `.for_tenant()` queryset). Its default manager is deliberately unscoped, so request-facing code must scope explicitly.
-- Tenant APIs: the client sends `X-Tenant-ID`; `permissions.drf.IsTenantMember` accepts it only if the user has an active `Membership` in an active tenant, then sets `request.tenant` / `request.membership`. Viewsets over tenant data use `common.views.TenantScopedMixin` (listed **first** in bases), which filters querysets and sets `tenant` on create; non-queryset tenant views use `TenantAPIMixin`. Serializers must never expose `tenant` as writable.
+- Tenant APIs: the client sends `X-Tenant-ID`; `permissions.drf.IsTenantMember` accepts it only if the user has an active `Membership` in an active tenant, then sets `request.tenant` / `request.membership`. Viewsets over tenant data use `common.views.TenantScopedMixin` (listed **first** in bases), which filters querysets and sets `tenant` on create; non-queryset tenant views use `TenantAPIMixin`. Serializers must never expose `tenant` as writable, and every writable FK/M2M to a tenant-scoped model must use `common.serializers.TenantPrimaryKeyRelatedField` (a plain `PrimaryKeyRelatedField` would accept another tenant's IDs). Read UUID query params with `common.views.uuid_param` (400 instead of 500).
 - Authorization: each tenant view declares `tenant_permissions = {"read": "<module>.view", "write": "<module>.manage"}`; role → permission codes live in `permissions/roles.py` (`owner`/`admin`/`staff`, fixed in code for now). New modules add their codes there.
 - `User` (in `identity`) logs in by e-mail and is global; tenant access is only through `Membership`. `is_staff`/`is_superuser` mean the internal SaaS team (Django admin = `admin_panel` for now), never a tenant's employees.
+- Domain code may raise Django's `ValidationError`; `common.exceptions.exception_handler` turns it into a DRF 400.
+- Rows referenced by history (customers, services, professionals, appointments) are never deleted via API: deactivate or cancel instead.
+- Scheduling: `scheduling/services.py::check_slot` is the only place that decides whether a booking fits (active pro/service, pro offers service, inside working hours in the tenant's `timezone`, no time off, no overlap). A Postgres `ExclusionConstraint` (btree_gist) is the race-proof backstop; wrap appointment writes in `booking_conflict_guard()`. `ends_at` and `price` are computed server-side. Status changes go through `Appointment.transition_to` and are audited.
+- CRM: phones are stored as digits with country code (`crm.models.normalize_phone`, BR numbers get `55`) so Messaging can match WhatsApp numbers; unique per tenant. Communication consent is one row per customer+channel, with history in the audit log.
 - Record critical events with `audit.services.record(action, target=..., changes=..., request=...)`; `AuditLog` is read-only in the admin.
 - API is versioned under `/api/v1/`; DRF uses session auth for now (frontend auth strategy not decided yet). Every change to tenant isolation needs a test proving cross-tenant access fails (see `tenants/tests.py`).
+
+## Design docs
 
 Source of truth for design (written in Portuguese):
 - `docs/architecture.md` — full architecture, module breakdown, service boundaries, multi-tenancy, LGPD, AI policy, phased roadmap.
