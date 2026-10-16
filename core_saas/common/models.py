@@ -18,7 +18,7 @@ class BaseModel(models.Model):
 
 
 class TenantScopedQuerySet(models.QuerySet):
-    def for_tenant(self, tenant) -> "TenantScopedQuerySet":
+    def for_tenant(self, tenant) -> TenantScopedQuerySet:
         return self.filter(tenant=tenant)
 
 

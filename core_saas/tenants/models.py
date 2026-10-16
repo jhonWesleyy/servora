@@ -20,7 +20,7 @@ class Niche(models.TextChoices):
 def validate_timezone(value):
     try:
         ZoneInfo(value)
-    except (ZoneInfoNotFoundError, ValueError):
+    except ZoneInfoNotFoundError, ValueError:
         raise ValidationError("Fuso horário inválido.") from None
 
 

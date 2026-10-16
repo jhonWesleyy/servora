@@ -2,7 +2,7 @@
 name = "core-saas"
 version = "0.1.0"
 description = "AtendePro Django Core SaaS"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
     "django>=5.2,<5.3",
     "django-cors-headers>=4.9.0",
@@ -36,6 +36,6 @@ select = ["E", "F", "I", "B", "UP", "DJ"]
 # Used by the pyright-lsp Claude Code plugin and editors: resolve imports from the uv venv.
 venvPath = "."
 venv = ".venv"
-pythonVersion = "3.12"
+pythonVersion = "3.14"
 # Django/DRF nested `Meta` classes always "override" the parent's; not a real issue here.
 reportIncompatibleVariableOverride = false

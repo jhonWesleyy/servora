@@ -8,7 +8,7 @@ AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbersho
 
 ## Commands
 
-Postgres runs via Docker Compose at the repo root (one cluster, one database per service; `docker/postgres/init.sql` creates the messaging databases on a fresh volume). Both services use `uv` with Python 3.12 and each needs its own `.env` (copy `.env.example`); `INTERNAL_SERVICE_TOKEN` must match in both.
+Postgres runs via Docker Compose at the repo root (one cluster, one database per service; `docker/postgres/init.sql` creates the messaging databases on a fresh volume). Both services use `uv` with Python 3.14 and each needs its own `.env` (copy `.env.example`); `INTERNAL_SERVICE_TOKEN` must match in both.
 
 ### Django Core (`core_saas/`, Django 5.2 LTS)
 

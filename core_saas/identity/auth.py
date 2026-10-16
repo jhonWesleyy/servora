@@ -75,7 +75,7 @@ class RefreshView(AuthView):
         serializer = TokenRefreshSerializer(data={"refresh": token})
         try:
             serializer.is_valid(raise_exception=True)
-        except (TokenError, AuthenticationFailed):
+        except TokenError, AuthenticationFailed:
             # Expired, blacklisted (already rotated) or the user was deactivated.
             response = Response(INVALID_SESSION, status=status.HTTP_401_UNAUTHORIZED)
             clear_refresh_cookie(response)

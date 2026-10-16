@@ -1,7 +1,7 @@
 [project]
 name = "messaging-ai"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.0",
     "asyncpg>=0.31.0",
@@ -36,4 +36,4 @@ select = ["E", "F", "I", "B", "UP", "ASYNC"]
 # Used by the pyright-lsp Claude Code plugin and editors: resolve imports from the uv venv.
 venvPath = "."
 venv = ".venv"
-pythonVersion = "3.12"
+pythonVersion = "3.14"
