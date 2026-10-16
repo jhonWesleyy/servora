@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import { Navigate, Outlet, createBrowserRouter } from 'react-router'
 
 import { RouteError } from '@/app/RouteError'
@@ -28,6 +29,13 @@ function RequireTenant() {
   return <Outlet />
 }
 
+type SettingsModule = typeof import('@/features/settings/routes')
+
+/** Settings screens share one lazily loaded chunk. */
+function settings(pick: (module: SettingsModule) => ComponentType) {
+  return async () => ({ Component: pick(await import('@/features/settings/routes')) })
+}
+
 export const router = createBrowserRouter([
   {
     // One error screen for every route below, instead of a blank page.
@@ -51,6 +59,18 @@ export const router = createBrowserRouter([
                   {
                     path: '/agenda',
                     lazy: async () => ({ Component: (await import('@/features/agenda/AgendaPage')).AgendaPage }),
+                  },
+                  {
+                    path: '/configuracoes',
+                    lazy: settings((m) => m.SettingsLayout),
+                    children: [
+                      { index: true, lazy: settings((m) => m.SettingsIndex) },
+                      { path: 'servicos', lazy: settings((m) => m.ServicesRoute) },
+                      { path: 'profissionais', lazy: settings((m) => m.ProfessionalsRoute) },
+                      { path: 'profissionais/:professionalId', lazy: settings((m) => m.ProfessionalRoute) },
+                      { path: 'bloqueios', lazy: settings((m) => m.TimeOffRoute) },
+                      { path: 'empresa', lazy: settings((m) => m.CompanyRoute) },
+                    ],
                   },
                 ],
               },

@@ -87,6 +87,53 @@ class ProfessionalViewSet(
     serializer_class = ProfessionalSerializer
     tenant_permissions = {"read": VIEW, "write": CONFIGURE}
 
+    @action(detail=True, methods=["get", "put"], url_path="working-hours")
+    def working_hours(self, request, pk=None):
+        """The professional's whole week. PUT replaces it atomically, so editing one
+        interval can never collide with another that is about to change too."""
+        professional = self.get_object()
+        if request.method == "PUT":
+            serializer = WeekSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            intervals = serializer.validated_data["intervals"]
+            WorkingHours.objects.filter(professional=professional).delete()
+            WorkingHours.objects.bulk_create(
+                WorkingHours(tenant=request.tenant, professional=professional, **interval) for interval in intervals
+            )
+            record(
+                "scheduling.working_hours_replaced",
+                target=professional,
+                changes={"intervals": serializer.data["intervals"]},
+                request=request,
+            )
+        rows = WorkingHours.objects.filter(professional=professional).order_by("weekday", "start_time")
+        return Response(WeekIntervalSerializer(rows, many=True).data)
+
+
+class WeekIntervalSerializer(serializers.Serializer):
+    weekday = serializers.ChoiceField(choices=list(range(7)))
+    start_time = serializers.TimeField()
+    end_time = serializers.TimeField()
+
+
+class WeekSerializer(serializers.Serializer):
+    intervals = WeekIntervalSerializer(many=True)
+
+    def validate_intervals(self, intervals):
+        if len(intervals) > 7 * 6:
+            raise serializers.ValidationError("Intervalos demais para uma semana.")
+        by_day: dict[int, list] = {}
+        for interval in intervals:
+            if interval["start_time"] >= interval["end_time"]:
+                raise serializers.ValidationError("Cada intervalo precisa terminar depois de começar.")
+            by_day.setdefault(interval["weekday"], []).append(interval)
+        for day_intervals in by_day.values():
+            day_intervals.sort(key=lambda i: i["start_time"])
+            for previous, current in zip(day_intervals, day_intervals[1:], strict=False):
+                if current["start_time"] < previous["end_time"]:
+                    raise serializers.ValidationError("Há intervalos sobrepostos no mesmo dia.")
+        return intervals
+
 
 class WorkingHoursSerializer(serializers.ModelSerializer):
     professional = TenantPrimaryKeyRelatedField(queryset=Professional.objects.all())
@@ -299,7 +346,10 @@ class AppointmentViewSet(
 
 
 class AvailabilityView(TenantAPIMixin, APIView):
-    """Free slots: `?service=<id>&date=AAAA-MM-DD[&professional=<id>]`."""
+    """Free slots: `?service=<id>&date=AAAA-MM-DD[&professional=<id>][&exclude=<appointment id>]`.
+
+    `exclude` lets a reschedule offer times overlapping the appointment being moved.
+    """
 
     tenant_permissions = {"read": VIEW}
 
@@ -316,6 +366,10 @@ class AvailabilityView(TenantAPIMixin, APIView):
             professionals = professionals.filter(pk=professional)
 
         slots = available_slots(
-            tenant=tenant, service=service, day=date_param(request, "date", required=True), professionals=professionals
+            tenant=tenant,
+            service=service,
+            day=date_param(request, "date", required=True),
+            professionals=professionals,
+            exclude=uuid_param(request, "exclude"),
         )
         return Response({"slots": slots})

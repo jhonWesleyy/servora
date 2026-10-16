@@ -19,6 +19,8 @@ from tenants.models import Tenant
 
 DEMO_EMAIL = "demo@atendepro.local"
 DEMO_PASSWORD = "demo-atendepro"
+# Front-desk login with the `staff` role, to see what a non-admin can do.
+STAFF_EMAIL = "equipe@atendepro.local"
 
 
 class Command(BaseCommand):
@@ -30,7 +32,8 @@ class Command(BaseCommand):
         with transaction.atomic():
             tenant = self._seed()
         self.stdout.write(self.style.SUCCESS(f"Demo pronta: {tenant.name}"))
-        self.stdout.write(f"Login: {DEMO_EMAIL} / {DEMO_PASSWORD}")
+        self.stdout.write(f"Proprietário: {DEMO_EMAIL} / {DEMO_PASSWORD}")
+        self.stdout.write(f"Equipe:       {STAFF_EMAIL} / {DEMO_PASSWORD}")
 
     def _seed(self):
         tenant, _ = Tenant.objects.get_or_create(
@@ -40,6 +43,10 @@ class Command(BaseCommand):
         if user is None:
             user = User.objects.create_user(DEMO_EMAIL, DEMO_PASSWORD, full_name="Recepção Demo")
         Membership.objects.get_or_create(tenant=tenant, user=user, defaults={"role": Role.OWNER})
+        staff = User.objects.filter(email=STAFF_EMAIL).first()
+        if staff is None:
+            staff = User.objects.create_user(STAFF_EMAIL, DEMO_PASSWORD, full_name="Equipe Demo")
+        Membership.objects.get_or_create(tenant=tenant, user=staff, defaults={"role": Role.STAFF})
 
         services = {}
         for name, minutes, price in [("Corte", 30, "50.00"), ("Barba", 20, "35.00"), ("Corte e barba", 50, "80.00")]:

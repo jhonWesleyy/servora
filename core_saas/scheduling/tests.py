@@ -234,3 +234,55 @@ def test_time_off_filter_keeps_blocks_overlapping_the_day(client, tenant, barber
     ids = {block["id"] for block in client.get(url, {"date_from": day, "date_to": day}).json()["results"]}
     assert ids == {str(overnight.id), str(same_day.id)}
     assert client.get(url, {"date_from": "ontem"}).status_code == 400
+
+
+def test_week_is_replaced_atomically_and_validated(tenant, barber, make_member, api_for):
+    admin = api_for(make_member(tenant, role=Role.ADMIN).user, tenant)
+    url = f"/api/v1/scheduling/professionals/{barber.id}/working-hours/"
+    week = {
+        "intervals": [
+            {"weekday": 0, "start_time": "08:00", "end_time": "12:00"},
+            {"weekday": 0, "start_time": "13:00", "end_time": "18:00"},
+            {"weekday": 5, "start_time": "09:00", "end_time": "13:00"},
+        ]
+    }
+    response = admin.put(url, week, format="json")
+    assert response.status_code == 200
+    assert [(r["weekday"], r["start_time"]) for r in response.json()] == [
+        (0, "08:00:00"),
+        (0, "13:00:00"),
+        (5, "09:00:00"),
+    ]
+    assert WorkingHours.objects.filter(professional=barber).count() == 3
+    assert AuditLog.objects.filter(action="scheduling.working_hours_replaced").exists()
+
+    overlapping = {"intervals": [week["intervals"][0], {"weekday": 0, "start_time": "11:00", "end_time": "14:00"}]}
+    assert admin.put(url, overlapping, format="json").status_code == 400
+    assert WorkingHours.objects.filter(professional=barber).count() == 3  # untouched
+
+    backwards = {"intervals": [{"weekday": 1, "start_time": "12:00", "end_time": "09:00"}]}
+    assert admin.put(url, backwards, format="json").status_code == 400
+
+
+def test_staff_cannot_replace_week(tenant, barber, client):
+    url = f"/api/v1/scheduling/professionals/{barber.id}/working-hours/"
+    assert client.get(url).status_code == 200
+    assert client.put(url, {"intervals": []}, format="json").status_code == 403
+
+
+def test_availability_can_ignore_the_appointment_being_moved(book, client, haircut, monday, at):
+    appointment = book(at(10)).json()
+    url = "/api/v1/scheduling/availability/"
+    params = {"service": str(haircut.id), "date": monday.isoformat()}
+
+    taken = {s["starts_at"] for s in client.get(url, params).json()["slots"]}
+    assert at(10, 15).isoformat() not in {datetime.fromisoformat(s).isoformat() for s in taken}
+
+    freed = {
+        datetime.fromisoformat(s["starts_at"])
+        for s in client.get(url, params | {"exclude": appointment["id"]}).json()["slots"]
+    }
+    assert at(10, 15) in freed
+    # ...and the move itself is accepted.
+    response = client.patch(f"{APPOINTMENTS}{appointment['id']}/", {"starts_at": at(10, 15).isoformat()}, format="json")
+    assert response.status_code == 200

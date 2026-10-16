@@ -67,8 +67,11 @@ def booking_conflict_guard():
         raise
 
 
-def available_slots(*, tenant, service, day, professionals):
-    """Free start times on `day` for `service`, per professional, in `SLOT_STEP` increments."""
+def available_slots(*, tenant, service, day, professionals, exclude=None):
+    """Free start times on `day` for `service`, per professional, in `SLOT_STEP` increments.
+
+    `exclude` is an appointment id treated as free (the one being rescheduled).
+    """
     tz = tenant.tzinfo
     duration = timedelta(minutes=service.duration_minutes)
     day_start = datetime.combine(day, time.min, tzinfo=tz)
@@ -80,7 +83,9 @@ def available_slots(*, tenant, service, day, professionals):
         busy = [
             (a.starts_at, a.ends_at)
             for a in _overlapping(
-                Appointment.objects.filter(professional=professional).exclude(status__in=RELEASED_STATUSES),
+                Appointment.objects.filter(professional=professional)
+                .exclude(status__in=RELEASED_STATUSES)
+                .exclude(pk=exclude),
                 day_start,
                 day_end,
             )

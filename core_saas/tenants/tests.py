@@ -59,3 +59,12 @@ def test_admin_updates_tenant_and_is_audited(tenant, make_member, api_for):
     assert log.tenant == tenant
     assert log.actor == member.user
     assert log.changes == {"name": "Alfa Premium"}
+
+
+def test_accent_color_must_be_hex(tenant, make_member, api_for):
+    client = api_for(make_member(tenant, role=Role.ADMIN).user, tenant)
+    bad = client.patch(URL, {"settings": {"accent_color": "red; background:url(x)"}}, format="json")
+    assert bad.status_code == 400
+    good = client.patch(URL, {"settings": {"accent_color": "#1E7A6A"}}, format="json")
+    assert good.status_code == 200
+    assert good.json()["settings"]["accent_color"] == "#1E7A6A"

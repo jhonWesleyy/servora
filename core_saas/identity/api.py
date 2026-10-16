@@ -2,16 +2,21 @@ from rest_framework import generics, serializers, viewsets
 
 from common.views import TenantScopedMixin
 from identity.models import Membership, User
+from permissions.roles import permissions_for
 
 
 class UserMembershipSerializer(serializers.ModelSerializer):
     tenant_id = serializers.UUIDField(source="tenant.id")
     tenant_name = serializers.CharField(source="tenant.name")
     tenant_slug = serializers.CharField(source="tenant.slug")
+    permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = Membership
-        fields = ["tenant_id", "tenant_name", "tenant_slug", "role"]
+        fields = ["tenant_id", "tenant_name", "tenant_slug", "role", "permissions"]
+
+    def get_permissions(self, membership):
+        return permissions_for(membership.role)
 
 
 class MeSerializer(serializers.ModelSerializer):

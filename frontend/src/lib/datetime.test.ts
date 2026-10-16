@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayOf, formatDayLong, formatTime, isValidDay, minutesOfDay, shiftDay, todayIn } from './datetime'
+import { dayOf, formatDayLong, formatTime, isValidDay, minutesOfDay, shiftDay, todayIn, zonedInstant } from './datetime'
 
 const SP = 'America/Sao_Paulo'
 
@@ -28,5 +28,13 @@ describe('datetime', () => {
     expect(isValidDay('2026-10-16')).toBe(true)
     expect(isValidDay('16/10/2026')).toBe(false)
     expect(isValidDay(null)).toBe(false)
+  })
+})
+
+describe('zonedInstant', () => {
+  it('reads a local wall time in the tenant timezone', () => {
+    expect(zonedInstant('2026-10-16', '09:00', SP)).toBe('2026-10-16T12:00:00.000Z')
+    expect(zonedInstant('2026-10-16', '23:30', 'America/Manaus')).toBe('2026-10-17T03:30:00.000Z')
+    expect(zonedInstant('2026-10-16', '00:00', 'UTC')).toBe('2026-10-16T00:00:00.000Z')
   })
 })

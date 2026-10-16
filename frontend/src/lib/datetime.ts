@@ -58,3 +58,22 @@ export function formatDayLong(day: string) {
 export function isValidDay(value: string | null): value is string {
   return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseISO(value).getTime())
 }
+
+/**
+ * The instant when the wall clock reads `day` `time` in `timeZone`, as ISO (UTC).
+ * Used for inputs typed in the business's local time (e.g. time off).
+ */
+export function zonedInstant(day: string, time: string, timeZone: string) {
+  const [year, month, date] = day.split('-').map(Number)
+  const [hour, minute] = time.split(':').map(Number)
+  const wall = Date.UTC(year, month - 1, date, hour, minute)
+  // Offset of the zone at a given instant, in ms (wall clock minus UTC).
+  const offsetAt = (instant: number) => {
+    const { day: d, hour: h, minute: m } = parts(new Date(instant), timeZone)
+    const [y, mo, da] = d.split('-').map(Number)
+    return Date.UTC(y, mo - 1, da, h, m) - instant
+  }
+  let instant = wall - offsetAt(wall)
+  instant = wall - offsetAt(instant) // second pass settles DST transitions
+  return new Date(instant).toISOString()
+}

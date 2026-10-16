@@ -1,7 +1,7 @@
 import pytest
 
 from identity.models import User
-from permissions.roles import Role
+from permissions.roles import Role, permissions_for
 
 pytestmark = pytest.mark.django_db
 
@@ -30,7 +30,13 @@ def test_me_lists_only_active_memberships(tenant, other_tenant, make_member, api
     body = response.json()
     assert body["email"] == member.user.email
     assert body["memberships"] == [
-        {"tenant_id": str(tenant.id), "tenant_name": tenant.name, "tenant_slug": "alfa", "role": "owner"}
+        {
+            "tenant_id": str(tenant.id),
+            "tenant_name": tenant.name,
+            "tenant_slug": "alfa",
+            "role": "owner",
+            "permissions": permissions_for("owner"),
+        }
     ]
 
 
@@ -51,3 +57,15 @@ def test_members_are_scoped_to_current_tenant(tenant, other_tenant, make_member,
 def test_staff_cannot_list_members(tenant, make_member, api_for):
     member = make_member(tenant, role=Role.STAFF)
     assert api_for(member.user, tenant).get("/api/v1/members/").status_code == 403
+
+
+def test_me_exposes_permissions_per_membership(tenant, make_member, api_for):
+    owner = make_member(tenant, role=Role.OWNER)
+    body = api_for(owner.user).get("/api/v1/me/").json()
+    permissions = body["memberships"][0]["permissions"]
+    assert "scheduling.configure" in permissions and "*" not in permissions
+
+    staff = make_member(tenant, role=Role.STAFF, email="staff2@example.com")
+    staff_permissions = api_for(staff.user).get("/api/v1/me/").json()["memberships"][0]["permissions"]
+    assert "scheduling.manage" in staff_permissions
+    assert "scheduling.configure" not in staff_permissions

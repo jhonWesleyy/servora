@@ -20,6 +20,8 @@ interface TenantContextValue {
   terms: Terms
   select: (tenantId: string) => void
   clear: () => void
+  /** Hide what the user can't do; the API enforces it regardless. */
+  can: (permission: string) => boolean
 }
 
 const TenantContext = createContext<TenantContextValue | null>(null)
@@ -90,6 +92,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       terms: termsFor(tenant?.niche),
       select,
       clear,
+      can: (permission: string) => !!membership?.permissions.includes(permission),
     }),
     [memberships, membership, tenant, tenantId, select, clear],
   )

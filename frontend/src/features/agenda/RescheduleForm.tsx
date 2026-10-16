@@ -31,7 +31,8 @@ export function RescheduleForm({ appointment, onBack, onDone }: Props) {
   const [error, setError] = useState<string | null>(null)
 
   const offering: Professional[] = (professionals.data ?? []).filter((p) => p.services.includes(appointment.service))
-  const availability = useAvailability(appointment.service, day, professionalId)
+  // `exclude`: the appointment's own time counts as free, so it can move by a few minutes.
+  const availability = useAvailability(appointment.service, day, professionalId, appointment.id)
   const slots = availability.data ?? []
 
   const save = async () => {

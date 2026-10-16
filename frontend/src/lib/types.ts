@@ -17,6 +17,8 @@ export interface Membership {
   tenant_name: string
   tenant_slug: string
   role: Role
+  /** Permission codes for this role (e.g. "scheduling.configure"); the API still checks every call. */
+  permissions: string[]
 }
 
 export interface Me {

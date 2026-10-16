@@ -55,3 +55,13 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
 def role_has_permission(role: str, code: str) -> bool:
     granted = ROLE_PERMISSIONS.get(role, frozenset())
     return ALL in granted or code in granted
+
+
+# Every code some role grants explicitly; the owner's wildcard expands to these.
+KNOWN_PERMISSIONS: frozenset[str] = frozenset().union(*(codes - {ALL} for codes in ROLE_PERMISSIONS.values()))
+
+
+def permissions_for(role: str) -> list[str]:
+    """Concrete codes for a role, for clients that adapt the UI (the API still checks every request)."""
+    granted = ROLE_PERMISSIONS.get(role, frozenset())
+    return sorted(KNOWN_PERMISSIONS if ALL in granted else granted)

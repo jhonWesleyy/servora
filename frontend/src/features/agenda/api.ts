@@ -56,13 +56,13 @@ export function useAppointments(day: string) {
   })
 }
 
-export function useAvailability(serviceId: string, day: string, professionalId: string) {
+export function useAvailability(serviceId: string, day: string, professionalId: string, excludeId?: string) {
   return useQuery({
-    queryKey: useKey('availability', serviceId, day, professionalId),
+    queryKey: useKey('availability', serviceId, day, professionalId, excludeId),
     queryFn: async () =>
       (
         await api<{ slots: Slot[] }>('/scheduling/availability/', {
-          query: { service: serviceId, date: day, professional: professionalId || undefined },
+          query: { service: serviceId, date: day, professional: professionalId || undefined, exclude: excludeId },
         })
       ).slots,
     enabled: !!serviceId && !!day,
