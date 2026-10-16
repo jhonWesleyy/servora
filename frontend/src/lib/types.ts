@@ -65,6 +65,7 @@ export interface Appointment {
   id: string
   customer: string
   customer_name: string
+  customer_phone: string
   professional: string
   professional_name: string
   service: string

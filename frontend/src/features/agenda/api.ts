@@ -106,6 +106,16 @@ export function useCreateAppointment() {
   })
 }
 
+/** Move an appointment; the API re-checks the slot and recomputes the end time. */
+export function useRescheduleAppointment() {
+  const invalidate = useInvalidateAgenda()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; starts_at: string; professional: string }) =>
+      api<Appointment>(`/scheduling/appointments/${id}/`, { method: 'PATCH', body }),
+    onSuccess: invalidate,
+  })
+}
+
 export type AppointmentAction = 'confirm' | 'complete' | 'no-show' | 'cancel'
 
 export function useAppointmentAction() {

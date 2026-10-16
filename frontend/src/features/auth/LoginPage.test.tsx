@@ -49,3 +49,28 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou senha inválidos.')
   })
 })
+
+describe('expired session', () => {
+  it('tells the user why they are back on the login screen', async () => {
+    const { api, setAccessToken } = await import('@/lib/api')
+    // Restore on load succeeds, then the session dies on a later request.
+    let refreshes = 0
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/auth/refresh/')) {
+        refreshes += 1
+        return refreshes === 1 ? respond(200, { access: 'token' }) : respond(401, {})
+      }
+      if (url.endsWith('/me/')) return refreshes === 1 ? respond(200, { id: '1', email: 'a@b.c', full_name: '', memberships: [] }) : respond(401, {})
+      return respond(401, {})
+    })
+    renderLogin(fetchMock)
+    // Let the initial restore (refresh + /me/) finish before the session dies.
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/me/'))).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    setAccessToken('token')
+
+    await api('/qualquer/').catch(() => undefined)
+
+    expect(await screen.findByText(/Sua sessão expirou/)).toBeInTheDocument()
+  })
+})

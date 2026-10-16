@@ -1,5 +1,6 @@
 import { Navigate, Outlet, createBrowserRouter } from 'react-router'
 
+import { RouteError } from '@/app/RouteError'
 import { FullPageSpinner } from '@/components/ui/feedback'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { AppShell } from '@/features/layout/AppShell'
@@ -29,26 +30,35 @@ function RequireTenant() {
 
 export const router = createBrowserRouter([
   {
-    element: <RequireAnonymous />,
-    children: [{ path: '/entrar', element: <LoginPage /> }],
-  },
-  {
-    element: <RequireAuth />,
+    // One error screen for every route below, instead of a blank page.
+    errorElement: <RouteError />,
     children: [
       {
-        element: <RequireTenant />,
+        element: <RequireAnonymous />,
+        children: [{ path: '/entrar', element: <LoginPage /> }],
+      },
+      {
+        element: <RequireAuth />,
         children: [
           {
-            element: <AppShell />,
+            element: <RequireTenant />,
             children: [
-              { index: true, element: <Navigate to="/agenda" replace /> },
-              // Loaded on demand: the login screen doesn't pay for the agenda code.
-              { path: '/agenda', lazy: async () => ({ Component: (await import('@/features/agenda/AgendaPage')).AgendaPage }) },
+              {
+                element: <AppShell />,
+                children: [
+                  { index: true, element: <Navigate to="/agenda" replace /> },
+                  // Loaded on demand: the login screen doesn't pay for the agenda code.
+                  {
+                    path: '/agenda',
+                    lazy: async () => ({ Component: (await import('@/features/agenda/AgendaPage')).AgendaPage }),
+                  },
+                ],
+              },
             ],
           },
         ],
       },
+      { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
-  { path: '*', element: <Navigate to="/" replace /> },
 ])

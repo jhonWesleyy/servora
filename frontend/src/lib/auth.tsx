@@ -6,7 +6,8 @@ import type { Me } from './types'
 
 type AuthState =
   | { status: 'loading'; me: null }
-  | { status: 'anonymous'; me: null }
+  /** `expired`: the session ended on its own (refresh failed), not by logging out. */
+  | { status: 'anonymous'; me: null; reason?: 'expired' }
   | { status: 'authenticated'; me: Me }
 
 interface AuthContextValue {
@@ -21,12 +22,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [state, setState] = useState<AuthState>({ status: 'loading', me: null })
 
-  const endSession = useCallback(() => {
-    setAccessToken(null)
-    setTenantId(null)
-    queryClient.clear()
-    setState({ status: 'anonymous', me: null })
-  }, [queryClient])
+  const endSession = useCallback(
+    (reason?: 'expired') => {
+      setAccessToken(null)
+      setTenantId(null)
+      queryClient.clear()
+      setState({ status: 'anonymous', me: null, reason })
+    },
+    [queryClient],
+  )
 
   // On page load the access token is gone (memory only); the refresh cookie restores the session.
   useEffect(() => {
@@ -47,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => onSessionEnded(endSession), [endSession])
+  useEffect(() => onSessionEnded(() => endSession('expired')), [endSession])
 
   const login = useCallback(async (email: string, password: string) => {
     const { access } = await api<{ access: string }>('/auth/login/', {

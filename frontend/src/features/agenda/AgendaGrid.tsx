@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { dayOf, formatMinutes, formatTime, minutesOfDay } from '@/lib/datetime'
 import type { Appointment, Professional, TimeOff, WorkingHours } from '@/lib/types'
@@ -16,7 +16,8 @@ import {
   workingWindows,
   type Interval,
 } from './layout'
-import { STATUS_LABELS, STATUS_STYLES } from './status'
+import { STATUS_ICONS, STATUS_LABELS, STATUS_STYLES } from './status'
+import { useNowMinutes } from './useNowMinutes'
 
 // Breathing room above the first and below the last line, so the edge hour
 // labels (centered on their lines) are not cut by the scroll box.
@@ -26,6 +27,8 @@ const EDGE_PADDING = 14 // px
 const MIN_BOOKABLE_MINUTES = 15
 // Hour labels this close to the "now" marker are hidden so the two don't overlap.
 const NOW_LABEL_CLEARANCE = 12
+// On today's agenda, open scrolled so "now" sits about an hour below the top.
+const SCROLL_CONTEXT_MINUTES = 60
 
 interface AgendaGridProps {
   day: string
@@ -38,17 +41,6 @@ interface AgendaGridProps {
   when: 'past' | 'today' | 'future'
   onSelectAppointment: (appointment: Appointment) => void
   onSelectSlot: (professional: Professional, minutes: number) => void
-}
-
-/** Current minute of the day in `timeZone`, re-rendering every 30 s while `enabled`. */
-function useNowMinutes(timeZone: string, enabled: boolean) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!enabled) return
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
-    return () => window.clearInterval(timer)
-  }, [enabled])
-  return enabled ? minutesOfDay(new Date(now), timeZone) : undefined
 }
 
 /** Minutes of `day` covered by an instant range, clipped to that day (blocks may span midnight). */
@@ -110,11 +102,21 @@ export function AgendaGrid({
   const showNow = now !== undefined && now >= range.start && now <= range.end
   const pastBand = { start: range.start, end: Math.min(pastUntil, range.end) }
 
+  // The parent remounts the grid per day (`key`), so this is read once per day:
+  // later "now" ticks must not yank the scroll away from where the user is.
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [initialScrollTop] = useState(() =>
+    showNow ? Math.max(0, top(now - SCROLL_CONTEXT_MINUTES) - EDGE_PADDING) : 0,
+  )
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: initialScrollTop })
+  }, [initialScrollTop])
+
   const gridColumns = `4.5rem repeat(${professionals.length}, minmax(10.5rem, 1fr))`
 
   return (
     // Scrolls inside its own box so the names row and the hours column stay visible.
-    <div className="max-h-[calc(100dvh-11rem)] overflow-auto rounded-lg border border-rule bg-surface">
+    <div ref={scrollRef} className="max-h-[calc(100dvh-11rem)] overflow-auto rounded-lg border border-rule bg-surface">
       <div className="min-w-fit" style={{ display: 'grid', gridTemplateColumns: gridColumns }}>
         {/* Header row. Stacking: corner 40 > names 30 > hours column 20 > blocks 10. */}
         <div className="sticky top-0 left-0 z-40 border-b border-rule bg-surface" />
@@ -230,6 +232,8 @@ export function AgendaGrid({
                 const compact = blockHeight < 44
                 const startTime = formatTime(appointment.starts_at, timeZone)
                 const endTime = formatTime(appointment.ends_at, timeZone)
+                const StatusIcon = STATUS_ICONS[appointment.status]
+                const over = end <= pastUntil
                 return (
                   <button
                     key={appointment.id}
@@ -240,6 +244,8 @@ export function AgendaGrid({
                       'absolute z-10 overflow-hidden rounded-md border py-1 pr-1.5 pl-3 text-left text-[13px] leading-tight',
                       'before:absolute before:inset-y-0 before:left-0 before:w-1 hover:shadow-sm',
                       STATUS_STYLES[appointment.status],
+                      // Finished ones recede so the next appointment stands out.
+                      over && 'opacity-60 hover:opacity-100 focus-visible:opacity-100',
                     )}
                     style={{
                       top: top(start) + 1,
@@ -249,6 +255,7 @@ export function AgendaGrid({
                     }}
                   >
                     <span className={cn('block truncate font-semibold', compact && 'inline')}>
+                      {StatusIcon && <StatusIcon className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />}
                       {appointment.customer_name}
                     </span>
                     <span className={cn('block truncate text-graphite', compact && 'ml-1.5 inline')}>

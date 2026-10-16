@@ -77,6 +77,7 @@ def test_book_appointment(book, at):
     assert body["status"] == "scheduled"
     assert body["price"] == "50.00"
     assert (body["customer_name"], body["professional_name"], body["service_name"]) == ("Ana", "Carlos", "Corte")
+    assert body["customer_phone"] == ""
     assert datetime.fromisoformat(body["ends_at"]) == at(10, 30)
 
 

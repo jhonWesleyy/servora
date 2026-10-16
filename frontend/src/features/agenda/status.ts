@@ -1,3 +1,5 @@
+import { Check, CheckCheck, UserX, X, type LucideIcon } from 'lucide-react'
+
 import type { AppointmentStatus } from '@/lib/types'
 
 export const STATUS_LABELS: Record<AppointmentStatus, string> = {
@@ -27,4 +29,12 @@ export const PILL_STYLES: Record<AppointmentStatus, string> = {
 
 export function isOpen(status: AppointmentStatus) {
   return status === 'scheduled' || status === 'confirmed'
+}
+
+/** Icons on agenda blocks, so status never depends on color alone. */
+export const STATUS_ICONS: Partial<Record<AppointmentStatus, LucideIcon>> = {
+  confirmed: Check,
+  completed: CheckCheck,
+  no_show: UserX,
+  cancelled: X,
 }

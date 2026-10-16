@@ -1,19 +1,26 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
-import { ErrorMessage, Spinner } from '@/components/ui/feedback'
+import { ErrorMessage } from '@/components/ui/feedback'
+import { useToast } from '@/components/ui/toast'
 import { Input } from '@/components/ui/input'
+import { ApiError } from '@/lib/api'
 import { dayOf, formatDayLong, formatTime, isValidDay, shiftDay, todayIn } from '@/lib/datetime'
 import { useCurrentTenant } from '@/lib/tenant'
 import type { Appointment } from '@/lib/types'
+import { useMediaQuery } from '@/lib/useMediaQuery'
+import { capitalize } from '@/lib/utils'
 
-import { useAppointments, useProfessionals, useServices, useTimeOff, useWorkingHours } from './api'
+import { useAppointments, useCreateAppointment, useProfessionals, useServices, useTimeOff, useWorkingHours } from './api'
 import { AgendaGrid } from './AgendaGrid'
+import { AgendaList } from './AgendaList'
+import { AgendaSkeleton } from './AgendaSkeleton'
 import { AppointmentDialog } from './AppointmentDialog'
 import { weekdayOf } from './layout'
 import { NewAppointmentDialog, type NewAppointmentDefaults } from './NewAppointmentDialog'
+import { useNowMinutes } from './useNowMinutes'
 
 export function AgendaPage() {
   const { tenant, terms } = useCurrentTenant()
@@ -33,7 +40,36 @@ export function AgendaPage() {
 
   const [selected, setSelected] = useState<Appointment | null>(null)
   const [newDefaults, setNewDefaults] = useState<NewAppointmentDefaults | null>(null)
-  const [announcement, setAnnouncement] = useState('')
+  const toast = useToast()
+  const restore = useCreateAppointment()
+
+  // "Desfazer" after a cancel books the same slot again (a cancelled appointment
+  // can't be reopened, so the history keeps the cancel and the new booking).
+  const handleCancelled = (appointment: Appointment) => {
+    toast({
+      message: `${terms.appointment} de ${appointment.customer_name} cancelado.`,
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          restore
+            .mutateAsync({
+              customer: appointment.customer,
+              professional: appointment.professional,
+              service: appointment.service,
+              starts_at: appointment.starts_at,
+              notes: appointment.notes,
+            })
+            .then(() => toast({ message: `${terms.appointment} de ${appointment.customer_name} restaurado.` }))
+            .catch((error: unknown) =>
+              toast({
+                tone: 'error',
+                message: `Não foi possível desfazer: ${error instanceof ApiError ? error.message : 'sem conexão com o servidor.'}`,
+              }),
+            )
+        },
+      },
+    })
+  }
 
   // Cancelled appointments free their slot, so they leave the grid and are listed below it.
   const { active, cancelled } = useMemo(() => {
@@ -53,12 +89,40 @@ export function AgendaPage() {
     !!workingHours.data &&
     !workingHours.data.some((shift) => shift.weekday === weekdayOf(day) && activeIds.has(shift.professional))
 
+  const when = day < today ? 'past' : day === today ? 'today' : 'future'
+  const now = useNowMinutes(timeZone, when === 'today')
+  const wide = useMediaQuery('(min-width: 768px)')
+
+  // Keyboard shortcuts for all-day use: N new, ←/→ previous/next day, H today.
+  const dialogOpen = !!newDefaults || !!selected
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (dialogOpen || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      const key = event.key.toLowerCase()
+      if (key === 'n' && !loading && !failed) setNewDefaults({ day })
+      else if (key === 'arrowleft') goTo(shiftDay(day, -1))
+      else if (key === 'arrowright') goTo(shiftDay(day, 1))
+      else if (key === 'h') goTo(today)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
   return (
     <div className="px-4 py-5 md:px-8 md:py-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight first-letter:uppercase md:text-[28px]">
-            {formatDayLong(day)}
+          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-semibold tracking-tight md:text-[28px]">
+            {capitalize(formatDayLong(day))}
+            {relativeDay(day, today) && (
+              <span className="rounded-md bg-brand-soft px-2 py-0.5 text-sm font-medium tracking-normal text-brand-fg">
+                {relativeDay(day, today)}
+              </span>
+            )}
           </h1>
           <p className="mt-1 text-sm text-graphite">
             {loading
@@ -72,14 +136,35 @@ export function AgendaPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-md border border-rule-strong bg-surface">
-            <Button variant="ghost" size="icon" onClick={() => goTo(shiftDay(day, -1))} className="rounded-r-none">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => goTo(shiftDay(day, -1))}
+              className="rounded-r-none"
+              title="Dia anterior (←)"
+              aria-keyshortcuts="ArrowLeft"
+            >
               <ChevronLeft aria-hidden />
               <span className="sr-only">Dia anterior</span>
             </Button>
-            <Button variant="ghost" onClick={() => goTo(today)} disabled={day === today} className="rounded-none border-x border-rule">
+            <Button
+              variant="ghost"
+              onClick={() => goTo(today)}
+              disabled={day === today}
+              className="rounded-none border-x border-rule"
+              title="Hoje (H)"
+              aria-keyshortcuts="H"
+            >
               Hoje
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => goTo(shiftDay(day, 1))} className="rounded-l-none">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => goTo(shiftDay(day, 1))}
+              className="rounded-l-none"
+              title="Próximo dia (→)"
+              aria-keyshortcuts="ArrowRight"
+            >
               <ChevronRight aria-hidden />
               <span className="sr-only">Próximo dia</span>
             </Button>
@@ -91,22 +176,26 @@ export function AgendaPage() {
             onChange={(event) => isValidDay(event.target.value) && goTo(event.target.value)}
             className="w-auto"
           />
-          <Button onClick={() => setNewDefaults({ day })} disabled={loading || failed}>
+          <Button
+            onClick={() => setNewDefaults({ day })}
+            disabled={loading || failed}
+            title={`${terms.newAppointment} (N)`}
+            aria-keyshortcuts="N"
+          >
             <Plus aria-hidden />
             {terms.newAppointment}
           </Button>
         </div>
       </header>
 
-      <output aria-live="polite" className="sr-only">
-        {announcement}
-      </output>
-
       <div className="mt-6">
         {failed ? (
           <ErrorMessage>Não foi possível carregar a agenda. Verifique a conexão e recarregue a página.</ErrorMessage>
         ) : loading || !professionals.data ? (
-          <Spinner label="Carregando agenda" />
+          <>
+            <AgendaSkeleton />
+            <output className="sr-only">Carregando agenda</output>
+          </>
         ) : professionals.data.length === 0 ? (
           <div className="rounded-lg border border-dashed border-rule-strong bg-surface px-6 py-10 text-center">
             <p className="font-medium">Nenhum {terms.professional.toLowerCase()} cadastrado.</p>
@@ -114,15 +203,26 @@ export function AgendaPage() {
               Cadastre {terms.professionals.toLowerCase()}, serviços e horários de atendimento para começar a agendar.
             </p>
           </div>
+        ) : !wide ? (
+          <AgendaList
+            professionals={professionals.data}
+            appointments={active}
+            timeZone={timeZone}
+            pastUntil={when === 'past' ? 24 * 60 : when === 'today' ? (now ?? 0) : null}
+            emptyMessage={nobodyWorks ? 'Ninguém atende neste dia.' : `Nenhum ${terms.appointment.toLowerCase()} marcado.`}
+            onSelectAppointment={setSelected}
+          />
         ) : (
           <AgendaGrid
+            // One instance per day, so it opens scrolled to the right place (see AgendaGrid).
+            key={day}
             day={day}
             professionals={professionals.data}
             appointments={active}
             workingHours={workingHours.data ?? []}
             timeOff={timeOff.data ?? []}
             timeZone={timeZone}
-            when={day < today ? 'past' : day === today ? 'today' : 'future'}
+            when={when}
             onSelectAppointment={setSelected}
             onSelectSlot={(professional, minutes) => setNewDefaults({ day, professionalId: professional.id, minutes })}
           />
@@ -162,16 +262,28 @@ export function AgendaPage() {
           services={services.data}
           professionals={professionals.data}
           onCreated={(appointment) => {
-            setAnnouncement(
-              `${terms.appointment} de ${appointment.customer_name} às ${formatTime(appointment.starts_at, timeZone)} agendado.`,
-            )
+            toast({
+              message: `${terms.appointment} de ${appointment.customer_name} às ${formatTime(appointment.starts_at, timeZone)} agendado.`,
+            })
             const created = dayOf(appointment.starts_at, timeZone)
             if (created !== day) goTo(created)
           }}
         />
       )}
 
-      <AppointmentDialog appointment={selected} onClose={() => setSelected(null)} onDone={setAnnouncement} />
+      <AppointmentDialog
+        appointment={selected}
+        onClose={() => setSelected(null)}
+        onDone={(message) => toast({ message })}
+        onCancelled={handleCancelled}
+      />
     </div>
   )
+}
+
+function relativeDay(day: string, today: string) {
+  if (day === today) return 'Hoje'
+  if (day === shiftDay(today, 1)) return 'Amanhã'
+  if (day === shiftDay(today, -1)) return 'Ontem'
+  return null
 }

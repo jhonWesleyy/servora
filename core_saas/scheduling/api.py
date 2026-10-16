@@ -169,6 +169,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
     service = TenantPrimaryKeyRelatedField(queryset=Service.objects.all())
     # Display names so agenda screens don't need extra lookups.
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    # Lets the front desk call or message the customer from the agenda.
+    customer_phone = serializers.CharField(source="customer.phone", read_only=True)
     professional_name = serializers.CharField(source="professional.name", read_only=True)
     service_name = serializers.CharField(source="service.name", read_only=True)
 
@@ -178,6 +180,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "id",
             "customer",
             "customer_name",
+            "customer_phone",
             "professional",
             "professional_name",
             "service",

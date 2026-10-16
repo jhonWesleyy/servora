@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 
 import { router } from '@/app/router'
+import { ToastProvider } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
 import { AuthProvider } from '@/lib/auth'
 import { TenantProvider } from '@/lib/tenant'
@@ -25,7 +26,9 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <TenantProvider>
-          <RouterProvider router={router} />
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
         </TenantProvider>
       </AuthProvider>
     </QueryClientProvider>

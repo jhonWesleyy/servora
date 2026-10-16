@@ -18,7 +18,8 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 export function LoginPage() {
-  const { login } = useAuth()
+  const { login, state } = useAuth()
+  const expired = state.status === 'anonymous' && state.reason === 'expired'
   const [error, setError] = useState<string | null>(null)
   const {
     register,
@@ -41,6 +42,11 @@ export function LoginPage() {
         <p className="text-[15px] font-semibold tracking-tight text-brand-fg">AtendePro</p>
         <h1 className="mt-6 text-2xl font-semibold tracking-tight">Entrar</h1>
         <p className="mt-1 text-sm text-graphite">Use o e-mail e a senha da sua conta.</p>
+        {expired && (
+          <p className="mt-4 rounded-md bg-brand-soft px-3 py-2 text-sm">
+            Sua sessão expirou. Entre de novo para continuar de onde parou.
+          </p>
+        )}
 
         <form onSubmit={onSubmit} noValidate className="mt-6 grid gap-4">
           <Field label="E-mail" error={errors.email?.message}>

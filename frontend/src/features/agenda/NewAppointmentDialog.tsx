@@ -12,9 +12,11 @@ import { ApiError } from '@/lib/api'
 import { formatTime, minutesOfDay, shiftDay } from '@/lib/datetime'
 import { useCurrentTenant } from '@/lib/tenant'
 import type { Appointment, Customer, Professional, Service, Slot } from '@/lib/types'
-import { cn, formatMoney } from '@/lib/utils'
+import { formatPhone } from '@/lib/phone'
+import { formatMoney } from '@/lib/utils'
 
 import { useAvailability, useCreateAppointment, useCreateCustomer, useCustomerSearch } from './api'
+import { SlotPicker } from './SlotPicker'
 
 export interface NewAppointmentDefaults {
   day: string
@@ -296,57 +298,6 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
   )
 }
 
-function SlotPicker({
-  slots,
-  selected,
-  onSelect,
-  timeZone,
-  professionals,
-  groupByProfessional,
-}: {
-  slots: Slot[]
-  selected: Slot | null
-  onSelect: (slot: Slot) => void
-  timeZone: string
-  professionals: Professional[]
-  groupByProfessional: boolean
-}) {
-  const groups = groupByProfessional
-    ? professionals
-        .map((p) => ({ name: p.name, slots: slots.filter((s) => s.professional === p.id) }))
-        .filter((group) => group.slots.length)
-    : [{ name: '', slots }]
-
-  return (
-    <div className="grid max-h-56 gap-3 overflow-y-auto pr-1">
-      {groups.map((group) => (
-        <div key={group.name || 'all'}>
-          {group.name && <p className="mb-1.5 text-[13px] font-medium text-graphite">{group.name}</p>}
-          <div className="flex flex-wrap gap-1.5">
-            {group.slots.map((slot) => {
-              const active = selected?.starts_at === slot.starts_at && selected.professional === slot.professional
-              return (
-                <button
-                  key={slot.professional + slot.starts_at}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onSelect(slot)}
-                  className={cn(
-                    'h-8 rounded-md border px-2.5 text-sm tabular-nums',
-                    active ? 'border-brand bg-brand text-on-brand' : 'border-rule-strong bg-surface hover:border-brand hover:text-brand-fg',
-                  )}
-                >
-                  {formatTime(slot.starts_at, timeZone)}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 function CustomerSearch({
   onSelect,
   onCreateNew,
@@ -398,11 +349,4 @@ function CustomerSearch({
       {invalid && <p className="text-[13px] text-danger">Escolha ou cadastre o {label.toLowerCase()}.</p>}
     </div>
   )
-}
-
-/** 5511987654321 → (11) 98765-4321 */
-export function formatPhone(digits: string) {
-  const local = digits.startsWith('55') && digits.length >= 12 ? digits.slice(2) : digits
-  const match = /^(\d{2})(\d{4,5})(\d{4})$/.exec(local)
-  return match ? `(${match[1]}) ${match[2]}-${match[3]}` : digits
 }
