@@ -48,7 +48,7 @@ class Quote(PricedDocument):
     def transition_to(self, status, reason=""):
         if status not in ALLOWED_TRANSITIONS.get(self.status, set()):
             raise ValidationError(f"Não é possível mudar de '{self.status}' para '{status}'.")
-        if status == QuoteStatus.SENT and not self.items.exists():
+        if status == QuoteStatus.SENT and not QuoteItem.objects.filter(quote=self).exists():
             raise ValidationError("Adicione ao menos um item antes de enviar.")
         if status == QuoteStatus.APPROVED and self.is_expired:
             raise ValidationError("Orçamento vencido. Revise a validade antes de aprovar.")

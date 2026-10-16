@@ -26,7 +26,7 @@ target_metadata = Base.metadata
 def render_item(type_, obj, autogen_context):
     """Encrypted columns are plain strings in the database; keep app types out of migrations."""
     if type_ == "type" and isinstance(obj, EncryptedString):
-        return f"sa.String(length={obj.impl.length})"
+        return f"sa.String(length={getattr(obj.impl, 'length', None)})"
     return False
 
 

@@ -56,17 +56,18 @@ class PricedDocumentSerializer(serializers.ModelSerializer):
             self._save_with_items(document, items)
         return document
 
-    def update(self, document, validated_data):
+    def update(self, instance, validated_data):
         items = validated_data.pop("items", None)
         for field, value in validated_data.items():
-            setattr(document, field, value)
+            setattr(instance, field, value)
         with transaction.atomic():
-            self._save_with_items(document, items)
-        return document
+            self._save_with_items(instance, items)
+        return instance
 
     def _save_with_items(self, document, items_data):
         """Replace the items when `items_data` is given; always recompute totals."""
-        item_model = self.fields["items"].child.Meta.model
+        item_model = self.Meta.model._meta.get_field("items").related_model
+        assert item_model is not None and not isinstance(item_model, str)
         if items_data is None:
             items = list(document.items.all()) if document.pk else []
         else:

@@ -22,4 +22,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    # Required fields are read from the environment / .env, not passed here.
+    return Settings()  # pyright: ignore[reportCallIssue]

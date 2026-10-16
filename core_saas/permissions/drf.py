@@ -13,8 +13,9 @@ class IsTenantMember(BasePermission):
         membership = resolve_membership(request)
         if membership is None:
             return False
-        request.membership = membership
-        request.tenant = membership.tenant
+        # Dynamic attributes typed by `common.tenancy.TenantRequest`.
+        request.membership = membership  # pyright: ignore[reportAttributeAccessIssue]
+        request.tenant = membership.tenant  # pyright: ignore[reportAttributeAccessIssue]
         return True
 
 
@@ -30,5 +31,7 @@ class HasTenantPermission(BasePermission):
 
     def has_permission(self, request, view):
         kind = "read" if request.method in SAFE_METHODS else "write"
-        code = view.tenant_permissions.get(kind)
-        return code is not None and role_has_permission(request.membership.role, code)
+        # A view without `tenant_permissions` denies everything rather than erroring.
+        code = getattr(view, "tenant_permissions", {}).get(kind)
+        membership = request.membership  # pyright: ignore[reportAttributeAccessIssue]
+        return code is not None and role_has_permission(membership.role, code)

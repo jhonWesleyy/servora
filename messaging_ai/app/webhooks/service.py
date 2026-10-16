@@ -66,6 +66,7 @@ async def ingest_events(
                 result.failed += 1
 
         webhook_event = await session.get(WebhookEvent, event_id)
+        assert webhook_event is not None  # inserted just above, same transaction
         webhook_event.status = status
         webhook_event.error = error
         webhook_event.processed_at = datetime.now(UTC)
@@ -98,6 +99,7 @@ async def _ingest_message(
             Conversation.contact_external_id == message.contact_external_id,
         )
     )
+    assert conversation is not None  # the upsert above guarantees the row
     if conversation.status == ConversationStatus.CLOSED:
         conversation.status = ConversationStatus.OPEN
 

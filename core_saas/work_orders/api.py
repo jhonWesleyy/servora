@@ -113,9 +113,10 @@ class WorkOrderViewSet(
         log_status(serializer.instance, "", WorkOrderStatus.OPEN, actor=self.request.user)
 
     def _transition(self, status):
-        work_order = WorkOrder.objects.select_for_update().get(pk=self.get_object().pk)
+        work_order = WorkOrder.objects.filter(pk=self.get_object().pk).select_for_update().get()
         previous = work_order.status
-        note = str(self.request.data.get("note", ""))[:500]
+        data = self.request.data
+        note = str(data.get("note", "") if isinstance(data, dict) else "")[:500]
         work_order.transition_to(status)
         work_order.save()
         log_status(work_order, previous, status, actor=self.request.user, note=note)

@@ -10,7 +10,7 @@ from common.models import TenantScopedModel
 
 class TsTzRange(Func):
     function = "TSTZRANGE"
-    output_field = DateTimeRangeField()
+    output_field = DateTimeRangeField()  # pyright: ignore[reportAssignmentType]  (Django docs pattern)
 
 
 class Service(TenantScopedModel):
@@ -73,7 +73,7 @@ class WorkingHours(TenantScopedModel):
         ]
 
     def __str__(self):
-        return f"{self.professional} {self.get_weekday_display()} {self.start_time:%H:%M}-{self.end_time:%H:%M}"
+        return f"{self.professional} {Weekday(self.weekday).label} {self.start_time:%H:%M}-{self.end_time:%H:%M}"
 
 
 class TimeOff(TenantScopedModel):

@@ -91,10 +91,10 @@ class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             queryset = queryset.filter(customer_id=customer)
         return queryset
 
-    def perform_destroy(self, quote):
-        if quote.status != QuoteStatus.DRAFT:
+    def perform_destroy(self, instance):
+        if instance.status != QuoteStatus.DRAFT:
             raise ValidationError("Somente rascunhos podem ser excluídos.")
-        quote.delete()
+        instance.delete()
 
     def _locked_quote(self):
         return Quote.objects.select_for_update().select_related("tenant", "customer").get(pk=self.get_object().pk)

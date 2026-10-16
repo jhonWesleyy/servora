@@ -7,9 +7,19 @@ tenant. The header alone never grants access.
 
 import uuid
 
+from rest_framework.request import Request
+
 from identity.models import Membership
+from tenants.models import Tenant
 
 TENANT_HEADER = "X-Tenant-ID"
+
+
+class TenantRequest(Request):
+    """For type checkers only: a DRF request after `IsTenantMember` has run."""
+
+    tenant: Tenant
+    membership: Membership
 
 
 def resolve_membership(request):

@@ -1,12 +1,16 @@
 import uuid
 
+from django.db.models import QuerySet
 from rest_framework.exceptions import ValidationError
+from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.views import APIView
 
+from common.tenancy import TenantRequest
 from permissions.drf import HasTenantPermission, IsTenantMember
 
 
-class TenantAPIMixin:
+class TenantAPIMixin(APIView):
     """For any view acting inside a tenant: resolves the tenant and checks role permissions.
 
     Subclasses set `tenant_permissions` (see `HasTenantPermission`).
@@ -14,9 +18,10 @@ class TenantAPIMixin:
 
     permission_classes = [IsAuthenticated, IsTenantMember, HasTenantPermission]
     tenant_permissions: dict[str, str] = {}
+    request: TenantRequest
 
 
-class TenantScopedMixin(TenantAPIMixin):
+class TenantScopedMixin(TenantAPIMixin, GenericAPIView):
     """For viewsets over a `TenantScopedModel`. List it first in the bases:
 
         class CustomerViewSet(TenantScopedMixin, viewsets.ModelViewSet): ...
@@ -25,8 +30,8 @@ class TenantScopedMixin(TenantAPIMixin):
     Serializers must not expose `tenant` as a writable field.
     """
 
-    def get_queryset(self):
-        return super().get_queryset().for_tenant(self.request.tenant)
+    def get_queryset(self) -> QuerySet:
+        return super().get_queryset().filter(tenant=self.request.tenant)
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.tenant)

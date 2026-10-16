@@ -18,8 +18,17 @@ class BaseModel(models.Model):
 
 
 class TenantScopedQuerySet(models.QuerySet):
-    def for_tenant(self, tenant):
+    def for_tenant(self, tenant) -> "TenantScopedQuerySet":
         return self.filter(tenant=tenant)
+
+
+class TenantScopedManager(models.Manager):
+    # Explicit (instead of `QuerySet.as_manager()`) so type checkers see `for_tenant`.
+    def get_queryset(self) -> TenantScopedQuerySet:
+        return TenantScopedQuerySet(self.model, using=self._db)
+
+    def for_tenant(self, tenant) -> TenantScopedQuerySet:
+        return self.get_queryset().for_tenant(tenant)
 
 
 class TenantScopedModel(BaseModel):
@@ -32,7 +41,7 @@ class TenantScopedModel(BaseModel):
 
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="+")
 
-    objects = TenantScopedQuerySet.as_manager()
+    objects = TenantScopedManager()
 
     class Meta:
         abstract = True

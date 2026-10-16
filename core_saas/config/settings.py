@@ -123,8 +123,8 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
     "EXCEPTION_HANDLER": "common.exceptions.exception_handler",
     "DEFAULT_THROTTLE_RATES": {
-        "auth_login": env("DJANGO_THROTTLE_LOGIN", default="10/min"),
-        "auth_refresh": env("DJANGO_THROTTLE_REFRESH", default="30/min"),
+        "auth_login": env.str("DJANGO_THROTTLE_LOGIN", default="10/min"),
+        "auth_refresh": env.str("DJANGO_THROTTLE_REFRESH", default="30/min"),
     },
 }
 
@@ -144,7 +144,7 @@ JWT_REFRESH_COOKIE = {
     "path": "/api/v1/auth/",
     "httponly": True,
     "secure": not DEBUG,
-    "samesite": env("JWT_REFRESH_COOKIE_SAMESITE", default="Lax"),
+    "samesite": env.str("JWT_REFRESH_COOKIE_SAMESITE", default="Lax"),
 }
 
 CORS_ALLOWED_ORIGINS = env("DJANGO_CORS_ALLOWED_ORIGINS")

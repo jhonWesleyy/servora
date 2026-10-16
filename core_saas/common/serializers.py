@@ -9,4 +9,6 @@ class TenantPrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
     """
 
     def get_queryset(self):
-        return super().get_queryset().for_tenant(self.context["request"].tenant)
+        queryset = super().get_queryset()
+        assert queryset is not None, "TenantPrimaryKeyRelatedField needs a queryset"
+        return queryset.filter(tenant=self.context["request"].tenant)
