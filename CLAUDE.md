@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core exists in `core_saas/` (foundation, `crm`, `scheduling`, `quotes`, `work_orders`, JWT auth, internal API); the FastAPI Messaging & AI skeleton exists in `messaging_ai/`; the frontend does not exist yet.
+AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core exists in `core_saas/` (foundation, `crm`, `scheduling`, `quotes`, `work_orders`, JWT auth, internal API); the FastAPI Messaging & AI skeleton exists in `messaging_ai/`; the React SPA lives in `frontend/` (login, tenant choice, agenda).
 
 ## Commands
 
@@ -37,6 +37,17 @@ uv run ruff check . && uv run ruff format .
 uv run python -m app.cli create-channel-account --tenant-id <uuid> --name "..."   # prints webhook URL + HMAC secret
 ```
 
+### Frontend (`frontend/`, React + TypeScript + Vite)
+
+```bash
+npm install
+npm run dev            # http://localhost:5173, proxies /api to Django on :8000 (run both)
+npm test               # Vitest; npx vitest run src/lib/api.test.ts for one file
+npm run typecheck && npm run lint && npm run build
+```
+
+Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (DEBUG only) → `demo@atendepro.local` / `demo-atendepro`.
+
 ## Django Core conventions (`core_saas/`)
 
 - Apps live directly under `core_saas/` (`tenants`, `identity`, `permissions`, `audit`, `crm`, `scheduling`, `quotes`, `work_orders`, `integrations`, plus `common` for shared bases); `config/` holds settings/urls. Settings are a single env-driven `config/settings.py`. Remaining domain apps from `docs/architecture.md` (billing) are added as needed, not pre-created empty. Each app exposes `api.py` (serializers + views) and `urls.py`, mounted at `/api/v1/<app>/`.
@@ -64,11 +75,22 @@ uv run python -m app.cli create-channel-account --tenant-id <uuid> --name "..." 
 - Channel secrets use the `EncryptedString` column type (Fernet, `ENCRYPTION_KEY`); `migrations/env.py` renders it as `sa.String` so migrations don't import app types.
 - Dependencies use `Annotated` aliases (`SessionDep`, `CoreDep`). Tests override `get_core_client` with a fake; `tests/conftest.py` sets env vars before importing `app` because the engine is created at import time.
 
+## Frontend conventions (`frontend/`)
+
+- SPA only, no SSR (ADR 0003). All business rules stay in Django; the frontend never re-implements validation the API owns (e.g. slot availability comes from `/scheduling/availability/`).
+- `src/lib/api.ts` is the only HTTP entry point: access token in memory, refresh via the httpOnly cookie with one shared refresh on 401, `X-Tenant-ID` from `src/lib/tenant.tsx`. Never store tokens in localStorage.
+- TanStack Query keys start with the tenant id (`useKey` in `features/agenda/api.ts`), and switching tenant drops cached data, so one company's data can't render under another.
+- The agenda grid derives its hours and clickable cells from each professional's `WorkingHours` for that weekday minus `TimeOff` (`features/agenda/layout.ts`), mirroring `check_slot`; 08:00–20:00 is only the fallback when nobody works that day. The API still has the final word on every booking.
+- Agenda times are shown in `Tenant.timezone` via `src/lib/datetime.ts` (Intl), never the browser's zone; days travel as `YYYY-MM-DD`.
+- Multi-niche: screens use `terms` from `useCurrentTenant()` (`src/lib/terms.ts`), never hard-coded "Cliente"/"Barbeiro"; tenant accent color comes from `Tenant.settings.accent_color` (`src/lib/brand.ts`, hex only).
+- UI: Tailwind v4 tokens in `src/index.css` (`paper`, `ink`, `graphite`, `rule`, `brand`...), shadcn-style components in `src/components/ui/` over Radix. oxlint (incl. jsx-a11y and React purity rules) must pass; prefer `key`-based remounts and derived values over setState-in-effect.
+- Copy is pt-BR, sentence case, active voice; errors say what happened and what to do.
+
 ## Design docs
 
 Source of truth for design (written in Portuguese):
 - `docs/architecture.md` — full architecture, module breakdown, service boundaries, multi-tenancy, LGPD, AI policy, phased roadmap.
-- `docs/adr/` — Architecture Decision Records. `0001` records the hybrid Django + FastAPI decision; `0002` the per-service database, internal API contract and service token. Record new significant decisions as new numbered ADRs in the same format (Status / Contexto / Decisao / Consequencias / Alternativas).
+- `docs/adr/` — Architecture Decision Records. `0001` records the hybrid Django + FastAPI decision; `0002` the per-service database, internal API contract and service token; `0003` the React + Vite SPA (vs Next.js). Record new significant decisions as new numbered ADRs in the same format (Status / Contexto / Decisao / Consequencias / Alternativas).
 
 ## Planned architecture
 

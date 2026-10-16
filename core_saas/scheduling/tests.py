@@ -76,6 +76,7 @@ def test_book_appointment(book, at):
     body = response.json()
     assert body["status"] == "scheduled"
     assert body["price"] == "50.00"
+    assert (body["customer_name"], body["professional_name"], body["service_name"]) == ("Ana", "Carlos", "Corte")
     assert datetime.fromisoformat(body["ends_at"]) == at(10, 30)
 
 
@@ -206,3 +207,29 @@ def test_professional_membership_must_belong_to_tenant(other_tenant, tenant, mak
     )
     assert response.status_code == 400
     assert "membership" in response.json()
+
+
+def test_list_accepts_page_size_up_to_limit(book, client, at):
+    for hour in (9, 10, 11):
+        book(at(hour))
+    assert len(client.get(APPOINTMENTS, {"page_size": 2}).json()["results"]) == 2
+    assert len(client.get(APPOINTMENTS, {"page_size": 9999}).json()["results"]) == 3
+
+
+def test_time_off_filter_keeps_blocks_overlapping_the_day(client, tenant, barber, at, monday):
+    url = "/api/v1/scheduling/time-off/"
+    overnight = TimeOff.objects.create(  # Sunday 22:00 -> Monday 10:00
+        tenant=tenant, professional=barber, starts_at=at(22, day=monday - timedelta(days=1)), ends_at=at(10)
+    )
+    same_day = TimeOff.objects.create(tenant=tenant, professional=barber, starts_at=at(14), ends_at=at(15))
+    TimeOff.objects.create(  # Tuesday only
+        tenant=tenant,
+        professional=barber,
+        starts_at=at(9, day=monday + timedelta(days=1)),
+        ends_at=at(10, day=monday + timedelta(days=1)),
+    )
+
+    day = monday.isoformat()
+    ids = {block["id"] for block in client.get(url, {"date_from": day, "date_to": day}).json()["results"]}
+    assert ids == {str(overnight.id), str(same_day.id)}
+    assert client.get(url, {"date_from": "ontem"}).status_code == 400

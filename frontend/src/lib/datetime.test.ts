@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+
+import { dayOf, formatDayLong, formatTime, isValidDay, minutesOfDay, shiftDay, todayIn } from './datetime'
+
+const SP = 'America/Sao_Paulo'
+
+describe('datetime', () => {
+  it('reads times in the tenant timezone, not the browser', () => {
+    // 12:30 UTC is 09:30 in São Paulo (UTC-3)
+    expect(minutesOfDay('2026-10-16T12:30:00Z', SP)).toBe(9 * 60 + 30)
+    expect(formatTime('2026-10-16T12:30:00Z', SP)).toBe('09:30')
+    expect(minutesOfDay('2026-10-16T12:30:00Z', 'America/Manaus')).toBe(8 * 60 + 30)
+  })
+
+  it('knows the calendar day in the tenant timezone', () => {
+    // 02:00 UTC on the 17th is still the 16th in São Paulo
+    expect(dayOf('2026-10-17T02:00:00Z', SP)).toBe('2026-10-16')
+    expect(todayIn(SP, new Date('2026-10-17T02:00:00Z'))).toBe('2026-10-16')
+  })
+
+  it('moves between days and formats them in Portuguese', () => {
+    expect(shiftDay('2026-10-31', 1)).toBe('2026-11-01')
+    expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28')
+    expect(formatDayLong('2026-10-16')).toBe('sexta-feira, 16 de outubro')
+  })
+
+  it('validates day strings from the URL', () => {
+    expect(isValidDay('2026-10-16')).toBe(true)
+    expect(isValidDay('16/10/2026')).toBe(false)
+    expect(isValidDay(null)).toBe(false)
+  })
+})

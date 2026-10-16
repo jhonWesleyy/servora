@@ -1,0 +1,54 @@
+import { Navigate, Outlet, createBrowserRouter } from 'react-router'
+
+import { FullPageSpinner } from '@/components/ui/feedback'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { AppShell } from '@/features/layout/AppShell'
+import { SelectTenantPage } from '@/features/tenants/SelectTenantPage'
+import { useAuth } from '@/lib/auth'
+import { useTenant } from '@/lib/tenant'
+
+function RequireAnonymous() {
+  const { state } = useAuth()
+  if (state.status === 'loading') return <FullPageSpinner />
+  return state.status === 'authenticated' ? <Navigate to="/" replace /> : <Outlet />
+}
+
+function RequireAuth() {
+  const { state } = useAuth()
+  if (state.status === 'loading') return <FullPageSpinner />
+  return state.status === 'anonymous' ? <Navigate to="/entrar" replace /> : <Outlet />
+}
+
+/** Without a chosen company there is nothing to show but the chooser. */
+function RequireTenant() {
+  const { membership, tenant } = useTenant()
+  if (!membership) return <SelectTenantPage />
+  if (!tenant) return <FullPageSpinner />
+  return <Outlet />
+}
+
+export const router = createBrowserRouter([
+  {
+    element: <RequireAnonymous />,
+    children: [{ path: '/entrar', element: <LoginPage /> }],
+  },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <RequireTenant />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              { index: true, element: <Navigate to="/agenda" replace /> },
+              // Loaded on demand: the login screen doesn't pay for the agenda code.
+              { path: '/agenda', lazy: async () => ({ Component: (await import('@/features/agenda/AgendaPage')).AgendaPage }) },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  { path: '*', element: <Navigate to="/" replace /> },
+])

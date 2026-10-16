@@ -143,14 +143,23 @@ class TimeOffSerializer(serializers.ModelSerializer):
 
 
 class TimeOffViewSet(TenantScopedMixin, viewsets.ModelViewSet):
+    """Filters: `professional`, and `date_from` / `date_to` (AAAA-MM-DD, inclusive,
+    tenant timezone), which keep any time off that overlaps those days."""
+
     queryset = TimeOff.objects.all()
     serializer_class = TimeOffSerializer
     tenant_permissions = {"read": VIEW, "write": MANAGE}
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        if professional := uuid_param(self.request, "professional"):
+        request = self.request
+        tz = request.tenant.tzinfo
+        if professional := uuid_param(request, "professional"):
             queryset = queryset.filter(professional_id=professional)
+        if date_from := date_param(request, "date_from"):
+            queryset = queryset.filter(ends_at__gt=datetime.combine(date_from, time.min, tzinfo=tz))
+        if date_to := date_param(request, "date_to"):
+            queryset = queryset.filter(starts_at__lt=datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz))
         return queryset
 
 
@@ -158,14 +167,21 @@ class AppointmentSerializer(serializers.ModelSerializer):
     customer = TenantPrimaryKeyRelatedField(queryset=Customer.objects.all())
     professional = TenantPrimaryKeyRelatedField(queryset=Professional.objects.all())
     service = TenantPrimaryKeyRelatedField(queryset=Service.objects.all())
+    # Display names so agenda screens don't need extra lookups.
+    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    professional_name = serializers.CharField(source="professional.name", read_only=True)
+    service_name = serializers.CharField(source="service.name", read_only=True)
 
     class Meta:
         model = Appointment
         fields = [
             "id",
             "customer",
+            "customer_name",
             "professional",
+            "professional_name",
             "service",
+            "service_name",
             "starts_at",
             "ends_at",
             "status",

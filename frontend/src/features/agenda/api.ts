@@ -1,0 +1,128 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { api } from '@/lib/api'
+import { useTenant } from '@/lib/tenant'
+import type { Appointment, Customer, Page, Professional, Service, Slot, TimeOff, WorkingHours } from '@/lib/types'
+
+// Every key starts with the tenant id, so cached data can never cross companies.
+function useKey(...parts: unknown[]) {
+  const { membership } = useTenant()
+  return [membership?.tenant_id, ...parts]
+}
+
+const ALL = { page_size: 500 }
+
+export function useProfessionals() {
+  return useQuery({
+    queryKey: useKey('professionals'),
+    queryFn: async () => (await api<Page<Professional>>('/scheduling/professionals/', { query: ALL })).results,
+    select: (professionals) => professionals.filter((p) => p.is_active),
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useServices() {
+  return useQuery({
+    queryKey: useKey('services'),
+    queryFn: async () => (await api<Page<Service>>('/scheduling/services/', { query: ALL })).results,
+    select: (services) => services.filter((s) => s.is_active),
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useWorkingHours() {
+  return useQuery({
+    queryKey: useKey('working-hours'),
+    queryFn: async () => (await api<Page<WorkingHours>>('/scheduling/working-hours/', { query: ALL })).results,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useTimeOff(day: string) {
+  return useQuery({
+    queryKey: useKey('time-off', day),
+    queryFn: async () =>
+      (await api<Page<TimeOff>>('/scheduling/time-off/', { query: { date_from: day, date_to: day, ...ALL } })).results,
+  })
+}
+
+export function useAppointments(day: string) {
+  return useQuery({
+    queryKey: useKey('appointments', day),
+    queryFn: async () =>
+      (await api<Page<Appointment>>('/scheduling/appointments/', { query: { date_from: day, date_to: day, ...ALL } }))
+        .results,
+    refetchInterval: 60_000, // the front desk keeps this screen open all day
+  })
+}
+
+export function useAvailability(serviceId: string, day: string, professionalId: string) {
+  return useQuery({
+    queryKey: useKey('availability', serviceId, day, professionalId),
+    queryFn: async () =>
+      (
+        await api<{ slots: Slot[] }>('/scheduling/availability/', {
+          query: { service: serviceId, date: day, professional: professionalId || undefined },
+        })
+      ).slots,
+    enabled: !!serviceId && !!day,
+  })
+}
+
+export function useCustomerSearch(term: string) {
+  const query = term.trim()
+  return useQuery({
+    queryKey: useKey('customer-search', query),
+    queryFn: async () => (await api<Page<Customer>>('/crm/customers/', { query: { q: query, page_size: 8 } })).results,
+    enabled: query.length >= 2,
+    placeholderData: (previous) => previous,
+  })
+}
+
+function useInvalidateAgenda() {
+  const queryClient = useQueryClient()
+  const { membership } = useTenant()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'appointments'] }),
+      queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'availability'] }),
+      queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'time-off'] }),
+    ])
+}
+
+export interface NewAppointment {
+  customer: string
+  professional: string
+  service: string
+  starts_at: string
+  notes: string
+}
+
+export function useCreateAppointment() {
+  const invalidate = useInvalidateAgenda()
+  return useMutation({
+    mutationFn: (body: NewAppointment) => api<Appointment>('/scheduling/appointments/', { method: 'POST', body }),
+    onSuccess: invalidate,
+  })
+}
+
+export type AppointmentAction = 'confirm' | 'complete' | 'no-show' | 'cancel'
+
+export function useAppointmentAction() {
+  const invalidate = useInvalidateAgenda()
+  return useMutation({
+    mutationFn: ({ id, action, reason }: { id: string; action: AppointmentAction; reason?: string }) =>
+      api<Appointment>(`/scheduling/appointments/${id}/${action}/`, {
+        method: 'POST',
+        body: action === 'cancel' ? { reason: reason ?? '' } : {},
+      }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useCreateCustomer() {
+  return useMutation({
+    mutationFn: (body: { full_name: string; phone: string }) =>
+      api<Customer>('/crm/customers/', { method: 'POST', body: { ...body, source: 'manual' } }),
+  })
+}

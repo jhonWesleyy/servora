@@ -1,0 +1,135 @@
+import { useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/field'
+import { ErrorMessage } from '@/components/ui/feedback'
+import { Textarea } from '@/components/ui/input'
+import { ApiError } from '@/lib/api'
+import { formatDayLong, formatTime, dayOf } from '@/lib/datetime'
+import { useCurrentTenant } from '@/lib/tenant'
+import type { Appointment } from '@/lib/types'
+import { cn, formatMoney } from '@/lib/utils'
+
+import { useAppointmentAction, type AppointmentAction } from './api'
+import { PILL_STYLES, STATUS_LABELS, isOpen } from './status'
+
+const DONE_MESSAGES: Record<AppointmentAction, string> = {
+  confirm: 'confirmado',
+  complete: 'concluído',
+  'no-show': 'marcado como falta',
+  cancel: 'cancelado',
+}
+
+interface Props {
+  appointment: Appointment | null
+  onClose: () => void
+  onDone: (message: string) => void
+}
+
+export function AppointmentDialog({ appointment, ...props }: Props) {
+  // Keyed by id so the cancel form and errors never carry over to another appointment.
+  return appointment ? <AppointmentDetails key={appointment.id} appointment={appointment} {...props} /> : null
+}
+
+function AppointmentDetails({ appointment, onClose, onDone }: Props & { appointment: Appointment }) {
+  const { tenant, terms } = useCurrentTenant()
+  const action = useAppointmentAction()
+  const [cancelling, setCancelling] = useState(false)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const timeZone = tenant.timezone
+  const open = isOpen(appointment.status)
+
+  const run = async (name: AppointmentAction) => {
+    setError(null)
+    try {
+      await action.mutateAsync({ id: appointment.id, action: name, reason })
+      onDone(`${terms.appointment} de ${appointment.customer_name} ${DONE_MESSAGES[name]}.`)
+      onClose()
+    } catch (exception) {
+      setError(exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.')
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => !next && onClose()}
+      title={appointment.customer_name}
+      description={`${appointment.service_name} com ${appointment.professional_name}`}
+    >
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt className="text-graphite">Quando</dt>
+        <dd>
+          <span className="first-letter:uppercase">{formatDayLong(dayOf(appointment.starts_at, timeZone))}</span>,{' '}
+          <span className="tabular-nums">
+            {formatTime(appointment.starts_at, timeZone)}–{formatTime(appointment.ends_at, timeZone)}
+          </span>
+        </dd>
+        <dt className="text-graphite">Valor</dt>
+        <dd className="tabular-nums">{formatMoney(appointment.price)}</dd>
+        <dt className="text-graphite">Situação</dt>
+        <dd>
+          <span className={cn('rounded px-1.5 py-0.5 text-[13px] font-medium', PILL_STYLES[appointment.status])}>
+            {STATUS_LABELS[appointment.status]}
+          </span>
+        </dd>
+        {appointment.notes && (
+          <>
+            <dt className="text-graphite">Observações</dt>
+            <dd className="whitespace-pre-line">{appointment.notes}</dd>
+          </>
+        )}
+        {appointment.cancellation_reason && (
+          <>
+            <dt className="text-graphite">Motivo</dt>
+            <dd>{appointment.cancellation_reason}</dd>
+          </>
+        )}
+      </dl>
+
+      <ErrorMessage className="mt-4">{error}</ErrorMessage>
+
+      {open && !cancelling && (
+        <div className="mt-5 flex flex-wrap gap-2 border-t border-rule pt-4">
+          {appointment.status === 'scheduled' && (
+            <Button onClick={() => void run('confirm')} disabled={action.isPending}>
+              Confirmar
+            </Button>
+          )}
+          <Button
+            variant={appointment.status === 'scheduled' ? 'secondary' : 'primary'}
+            onClick={() => void run('complete')}
+            disabled={action.isPending}
+          >
+            Concluir
+          </Button>
+          <Button variant="secondary" onClick={() => void run('no-show')} disabled={action.isPending}>
+            Marcar falta
+          </Button>
+          <Button variant="ghost" className="text-danger hover:text-danger sm:ml-auto" onClick={() => setCancelling(true)}>
+            Cancelar {terms.appointment.toLowerCase()}
+          </Button>
+        </div>
+      )}
+
+      {open && cancelling && (
+        <div className="mt-5 grid gap-3 border-t border-rule pt-4">
+          <Field label="Motivo do cancelamento" hint="Opcional. Fica no histórico.">
+            <Textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} autoFocus />
+          </Field>
+          <div className="flex gap-2">
+            <Button variant="danger" onClick={() => void run('cancel')} disabled={action.isPending}>
+              Cancelar {terms.appointment.toLowerCase()}
+            </Button>
+            <Button variant="secondary" onClick={() => setCancelling(false)}>
+              Voltar
+            </Button>
+          </div>
+        </div>
+      )}
+    </Dialog>
+  )
+}

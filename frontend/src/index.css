@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Neutral, cool "paper and ink" base so the product fits any niche;
+ * `--color-brand` is replaced at runtime by the tenant's accent (see lib/brand.ts).
+ */
+@theme {
+  --color-paper: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-ink: #1b2430;
+  --color-graphite: #5a6575;
+  --color-rule: #dce1e7;
+  --color-rule-strong: #c4ccd5;
+  --color-scrim: rgb(27 36 48 / 0.35);
+
+  --color-brand: #2e5c8a;
+  --color-on-brand: #ffffff;
+  /* Brand used as text/icon color; lifted in dark mode so it stays readable. */
+  --color-brand-fg: var(--color-brand);
+  --color-brand-soft: color-mix(in oklab, var(--color-brand) 10%, var(--color-surface));
+
+  --color-confirmed: #1e7a6a;
+  --color-confirmed-soft: #e3f2ee;
+  --color-warn: #a8650a;
+  --color-warn-soft: #f8eedf;
+  --color-danger: #b42318;
+  --color-on-danger: #ffffff;
+  --color-danger-soft: #fbe9e7;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+
+  /*
+   * Dark theme: its own slate palette (not an inversion), following the OS setting.
+   * Same token names, so components need no dark: variants.
+   */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-paper: #12161c;
+      --color-surface: #1a2028;
+      --color-ink: #e6eaf0;
+      --color-graphite: #9aa5b4;
+      --color-rule: #2a323d;
+      --color-rule-strong: #3a4452;
+      --color-scrim: rgb(5 8 12 / 0.65);
+
+      --color-brand-fg: color-mix(in oklab, var(--color-brand) 50%, white);
+      --color-brand-soft: color-mix(in oklab, var(--color-brand) 22%, var(--color-surface));
+
+      --color-confirmed: #4cc2a8;
+      --color-confirmed-soft: #173029;
+      --color-warn: #e0a04a;
+      --color-warn-soft: #33281a;
+      --color-danger: #f07a6e;
+      --color-on-danger: #1f0f0d;
+      --color-danger-soft: #3a1f1d;
+    }
+  }
+
+  body {
+    @apply bg-paper text-ink antialiased;
+    font-family: var(--font-sans);
+  }
+
+  /* One visible, consistent focus treatment for keyboard users. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-fg);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Diagonal hatching for time that can't be booked (outside working hours, time off). */
+@utility hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 7px,
+    color-mix(in oklab, var(--color-ink) 7%, transparent) 7px 8px
+  );
+}
+
+@utility hatch-strong {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 5px,
+    color-mix(in oklab, var(--color-ink) 14%, transparent) 5px 6px
+  );
+}
