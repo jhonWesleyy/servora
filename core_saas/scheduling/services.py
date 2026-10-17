@@ -102,3 +102,18 @@ def available_slots(*, tenant, service, day, professionals, exclude=None):
                     slots.append({"professional": professional.id, "starts_at": start, "ends_at": end})
                 start += SLOT_STEP
     return sorted(slots, key=lambda slot: slot["starts_at"])
+
+
+NEXT_SLOT_SEARCH_DAYS = 60
+
+
+def next_slot(*, tenant, service, from_day, professionals, days=NEXT_SLOT_SEARCH_DAYS):
+    """Earliest free slot from `from_day` on, looking at most `days` days ahead (None if none)."""
+    if not professionals.filter(is_active=True, services=service).exists():
+        return None
+    for offset in range(days):
+        if slots := available_slots(
+            tenant=tenant, service=service, day=from_day + timedelta(days=offset), professionals=professionals
+        ):
+            return slots[0]
+    return None

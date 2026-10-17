@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 from scheduling.api import (
     AppointmentViewSet,
     AvailabilityView,
+    NextSlotView,
     ProfessionalViewSet,
     ServiceViewSet,
     TimeOffViewSet,
@@ -19,5 +20,6 @@ router.register("appointments", AppointmentViewSet, basename="appointment")
 
 urlpatterns = [
     path("availability/", AvailabilityView.as_view(), name="availability"),
+    path("availability/next/", NextSlotView.as_view(), name="availability-next"),
     *router.urls,
 ]

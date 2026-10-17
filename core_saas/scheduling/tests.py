@@ -286,3 +286,26 @@ def test_availability_can_ignore_the_appointment_being_moved(book, client, hairc
     # ...and the move itself is accepted.
     response = client.patch(f"{APPOINTMENTS}{appointment['id']}/", {"starts_at": at(10, 15).isoformat()}, format="json")
     assert response.status_code == 200
+
+
+def test_next_free_slot(book, client, tenant, other_tenant, barber, haircut, monday, at):
+    url = "/api/v1/scheduling/availability/next/"
+    params = {"service": str(haircut.id), "from": monday.isoformat()}
+
+    def next_start():
+        slot = client.get(url, params).json()["slot"]
+        return slot and datetime.fromisoformat(slot["starts_at"])
+
+    assert next_start() == at(9)
+    book(at(9))
+    assert next_start() == at(9, 30)
+
+    # The whole Monday blocked: the barber only works Mondays, so the answer is a week later.
+    TimeOff.objects.create(tenant=tenant, professional=barber, starts_at=at(0), ends_at=at(23, 59))
+    assert next_start() == at(9, day=monday + timedelta(days=7))
+
+    barber.services.clear()
+    assert client.get(url, params).json()["slot"] is None
+
+    foreign = Service.objects.create(tenant=other_tenant, name="Corte", duration_minutes=30, price=Decimal("50.00"))
+    assert client.get(url, {"service": str(foreign.id)}).status_code == 400

@@ -7,13 +7,21 @@ import { ErrorMessage } from '@/components/ui/feedback'
 import { useToast } from '@/components/ui/toast'
 import { Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
-import { dayOf, formatDayLong, formatTime, isValidDay, shiftDay, todayIn } from '@/lib/datetime'
-import { useCurrentTenant } from '@/lib/tenant'
+import { dayOf, formatDayLong, formatDayRange, formatTime, isValidDay, shiftDay, todayIn } from '@/lib/datetime'
+import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import type { Appointment } from '@/lib/types'
 import { useMediaQuery } from '@/lib/useMediaQuery'
-import { capitalize } from '@/lib/utils'
+import { capitalize, cn } from '@/lib/utils'
 
-import { useAppointments, useCreateAppointment, useProfessionals, useServices, useTimeOff, useWorkingHours } from './api'
+import {
+  useAppointments,
+  useAppointmentsRange,
+  useCreateAppointment,
+  useProfessionals,
+  useServices,
+  useTimeOff,
+  useWorkingHours,
+} from './api'
 import { AgendaGrid } from './AgendaGrid'
 import { AgendaList } from './AgendaList'
 import { AgendaSkeleton } from './AgendaSkeleton'
@@ -21,6 +29,7 @@ import { AppointmentDialog } from './AppointmentDialog'
 import { weekdayOf } from './layout'
 import { NewAppointmentDialog, type NewAppointmentDefaults } from './NewAppointmentDialog'
 import { useNowMinutes } from './useNowMinutes'
+import { WeekView, weekStartOf } from './WeekView'
 
 export function AgendaPage() {
   const { tenant, terms } = useCurrentTenant()
@@ -30,11 +39,20 @@ export function AgendaPage() {
   const [params, setParams] = useSearchParams()
   const dayParam = params.get('dia')
   const day = isValidDay(dayParam) ? dayParam : today
-  const goTo = (next: string) => setParams(next === today ? {} : { dia: next })
+  const week = params.get('visao') === 'semana'
+  const weekStart = weekStartOf(day)
+  const weekEnd = shiftDay(weekStart, 6)
+  // `dia` anchors both views; the week view shows the week containing it.
+  const show = (next: string, asWeek = week) =>
+    setParams({ ...(next !== today && { dia: next }), ...(asWeek && { visao: 'semana' }) })
+  const goTo = (next: string) => show(next)
+  const step = week ? 7 : 1
+  const { can } = useTenant()
 
   const professionals = useProfessionals()
   const services = useServices()
   const appointments = useAppointments(day)
+  const weekAppointments = useAppointmentsRange(weekStart, weekEnd)
   const workingHours = useWorkingHours()
   const timeOff = useTimeOff(day)
 
@@ -80,10 +98,14 @@ export function AgendaPage() {
     }
   }, [appointments.data])
 
-  const queries = [professionals, services, appointments, workingHours, timeOff]
+  const queries = week ? [professionals, services, weekAppointments, workingHours] : [professionals, services, appointments, workingHours, timeOff]
   const loading = queries.some((query) => query.isPending)
   const failed = queries.some((query) => query.isError)
-  const count = active.length
+  const weekActive = useMemo(
+    () => (weekAppointments.data ?? []).filter((a) => a.status !== 'cancelled'),
+    [weekAppointments.data],
+  )
+  const count = week ? weekActive.length : active.length
   const activeIds = new Set(professionals.data?.map((p) => p.id))
   const nobodyWorks =
     !!workingHours.data &&
@@ -102,9 +124,11 @@ export function AgendaPage() {
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
       const key = event.key.toLowerCase()
       if (key === 'n' && !loading && !failed) setNewDefaults({ day })
-      else if (key === 'arrowleft') goTo(shiftDay(day, -1))
-      else if (key === 'arrowright') goTo(shiftDay(day, 1))
+      else if (key === 'arrowleft') goTo(shiftDay(day, -step))
+      else if (key === 'arrowright') goTo(shiftDay(day, step))
       else if (key === 'h') goTo(today)
+      else if (key === 'd') show(day, false)
+      else if (key === 's') show(day, true)
       else return
       event.preventDefault()
     }
@@ -117,8 +141,8 @@ export function AgendaPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-semibold tracking-tight md:text-[28px]">
-            {capitalize(formatDayLong(day))}
-            {relativeDay(day, today) && (
+            {week ? capitalize(formatDayRange(weekStart, weekEnd)) : capitalize(formatDayLong(day))}
+            {!week && relativeDay(day, today) && (
               <span className="rounded-md bg-brand-soft px-2 py-0.5 text-sm font-medium tracking-normal text-brand-fg">
                 {relativeDay(day, today)}
               </span>
@@ -127,7 +151,11 @@ export function AgendaPage() {
           <p className="mt-1 text-sm text-graphite">
             {loading
               ? ' '
-              : nobodyWorks && count === 0
+              : week
+                ? count === 0
+                  ? `Nenhum ${terms.appointment.toLowerCase()} nesta semana.`
+                  : `${count} ${count === 1 ? terms.appointment.toLowerCase() : terms.appointments.toLowerCase()} na semana.`
+                : nobodyWorks && count === 0
                 ? 'Ninguém atende neste dia.'
                 : count === 0
                 ? `Nenhum ${terms.appointment.toLowerCase()} marcado.`
@@ -135,22 +163,44 @@ export function AgendaPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <fieldset className="flex rounded-md border border-rule-strong bg-surface p-0.5">
+            <legend className="sr-only">Visualização</legend>
+            {[
+              { label: 'Dia', asWeek: false, key: 'D' },
+              { label: 'Semana', asWeek: true, key: 'S' },
+            ].map((view) => (
+              <button
+                key={view.label}
+                type="button"
+                aria-pressed={week === view.asWeek}
+                aria-keyshortcuts={view.key}
+                title={`${view.label} (${view.key})`}
+                onClick={() => show(day, view.asWeek)}
+                className={cn(
+                  'h-8 rounded px-3 text-sm font-medium',
+                  week === view.asWeek ? 'bg-ink text-paper' : 'text-graphite hover:text-ink',
+                )}
+              >
+                {view.label}
+              </button>
+            ))}
+          </fieldset>
           <div className="flex items-center rounded-md border border-rule-strong bg-surface">
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => goTo(shiftDay(day, -1))}
+              onClick={() => goTo(shiftDay(day, -step))}
               className="rounded-r-none"
-              title="Dia anterior (←)"
+              title={week ? 'Semana anterior (←)' : 'Dia anterior (←)'}
               aria-keyshortcuts="ArrowLeft"
             >
               <ChevronLeft aria-hidden />
-              <span className="sr-only">Dia anterior</span>
+              <span className="sr-only">{week ? 'Semana anterior' : 'Dia anterior'}</span>
             </Button>
             <Button
               variant="ghost"
               onClick={() => goTo(today)}
-              disabled={day === today}
+              disabled={week ? weekStart === weekStartOf(today) : day === today}
               className="rounded-none border-x border-rule"
               title="Hoje (H)"
               aria-keyshortcuts="H"
@@ -160,13 +210,13 @@ export function AgendaPage() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => goTo(shiftDay(day, 1))}
+              onClick={() => goTo(shiftDay(day, step))}
               className="rounded-l-none"
-              title="Próximo dia (→)"
+              title={week ? 'Próxima semana (→)' : 'Próximo dia (→)'}
               aria-keyshortcuts="ArrowRight"
             >
               <ChevronRight aria-hidden />
-              <span className="sr-only">Próximo dia</span>
+              <span className="sr-only">{week ? 'Próxima semana' : 'Próximo dia'}</span>
             </Button>
           </div>
           <Input
@@ -203,6 +253,19 @@ export function AgendaPage() {
               Cadastre {terms.professionals.toLowerCase()}, serviços e horários de atendimento para começar a agendar.
             </p>
           </div>
+        ) : week ? (
+          <WeekView
+            weekStart={weekStart}
+            today={today}
+            professionals={professionals.data}
+            appointments={weekActive}
+            workingHours={workingHours.data ?? []}
+            timeZone={timeZone}
+            canBook={can('scheduling.manage')}
+            onOpenDay={(next) => show(next, false)}
+            onNewOnDay={(next) => setNewDefaults({ day: next })}
+            onSelectAppointment={setSelected}
+          />
         ) : !wide ? (
           <AgendaList
             professionals={professionals.data}
@@ -229,7 +292,7 @@ export function AgendaPage() {
         )}
       </div>
 
-      {cancelled.length > 0 && (
+      {!week && cancelled.length > 0 && (
         <section className="mt-6">
           <h2 className="text-sm font-semibold">Cancelados neste dia</h2>
           <ul className="mt-2 divide-y divide-rule rounded-lg border border-rule bg-surface text-sm">
@@ -266,7 +329,8 @@ export function AgendaPage() {
               message: `${terms.appointment} de ${appointment.customer_name} às ${formatTime(appointment.starts_at, timeZone)} agendado.`,
             })
             const created = dayOf(appointment.starts_at, timeZone)
-            if (created !== day) goTo(created)
+            const visible = week ? created >= weekStart && created <= weekEnd : created === day
+            if (!visible) goTo(created)
           }}
         />
       )}

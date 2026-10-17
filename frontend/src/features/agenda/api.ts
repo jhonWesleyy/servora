@@ -56,6 +56,36 @@ export function useAppointments(day: string) {
   })
 }
 
+/** A week (or any range) of appointments; follows pagination so a busy week is never cut short. */
+export function useAppointmentsRange(from: string, to: string) {
+  return useQuery({
+    queryKey: useKey('appointments', from, to),
+    queryFn: async () => {
+      const all: Appointment[] = []
+      for (let page = 1; ; page += 1) {
+        const data = await api<Page<Appointment>>('/scheduling/appointments/', {
+          query: { date_from: from, date_to: to, page, ...ALL },
+        })
+        all.push(...data.results)
+        if (!data.next) return all
+      }
+    },
+    refetchInterval: 60_000,
+  })
+}
+
+/** Earliest free slot from `fromDay` on (the API looks up to `searched_days` ahead). */
+export function useNextSlot(serviceId: string, fromDay: string, professionalId: string, enabled = true) {
+  return useQuery({
+    queryKey: useKey('availability', 'next', serviceId, fromDay, professionalId),
+    queryFn: () =>
+      api<{ slot: Slot | null; searched_days: number }>('/scheduling/availability/next/', {
+        query: { service: serviceId, from: fromDay, professional: professionalId || undefined },
+      }),
+    enabled: enabled && !!serviceId,
+  })
+}
+
 export function useAvailability(serviceId: string, day: string, professionalId: string, excludeId?: string) {
   return useQuery({
     queryKey: useKey('availability', serviceId, day, professionalId, excludeId),

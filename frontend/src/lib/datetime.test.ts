@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayOf, formatDateShort, formatDayLong, formatTime, isValidDay, minutesOfDay, shiftDay, todayIn, zonedInstant } from './datetime'
+import { dayOf, formatDateShort, formatDayLong, formatDayRange, formatTime, isValidDay, minutesOfDay, shiftDay, todayIn, zonedInstant } from './datetime'
 
 const SP = 'America/Sao_Paulo'
 
@@ -28,6 +28,12 @@ describe('datetime', () => {
     expect(isValidDay('2026-10-16')).toBe(true)
     expect(isValidDay('16/10/2026')).toBe(false)
     expect(isValidDay(null)).toBe(false)
+  })
+
+  it('describes a range of days without repeating month or year', () => {
+    expect(formatDayRange('2026-10-12', '2026-10-18')).toBe('12 a 18 de outubro')
+    expect(formatDayRange('2026-09-28', '2026-10-04')).toBe('28 de setembro a 4 de outubro')
+    expect(formatDayRange('2026-12-28', '2027-01-03')).toBe('28 de dezembro de 2026 a 3 de janeiro de 2027')
   })
 
   it('shows short dates with the year only when it differs', () => {

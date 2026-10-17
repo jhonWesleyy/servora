@@ -1,5 +1,6 @@
 from datetime import datetime, time, timedelta
 
+from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -12,7 +13,7 @@ from common.views import TenantAPIMixin, TenantScopedMixin, uuid_param
 from crm.models import Customer
 from identity.models import Membership
 from scheduling.models import Appointment, AppointmentStatus, Professional, Service, TimeOff, WorkingHours
-from scheduling.services import available_slots, booking_conflict_guard, check_slot
+from scheduling.services import NEXT_SLOT_SEARCH_DAYS, available_slots, booking_conflict_guard, check_slot, next_slot
 
 VIEW = "scheduling.view"
 MANAGE = "scheduling.manage"
@@ -347,6 +348,20 @@ class AppointmentViewSet(
         return self._transition(AppointmentStatus.NO_SHOW)
 
 
+def _service_and_professionals(request):
+    """The active `service` and the professionals to search (all, or `professional`)."""
+    service_id = uuid_param(request, "service")
+    if service_id is None:
+        raise ValidationError({"service": "Obrigatório."})
+    service = Service.objects.for_tenant(request.tenant).filter(pk=service_id, is_active=True).first()
+    if service is None:
+        raise ValidationError({"service": "Serviço não encontrado."})
+    professionals = Professional.objects.for_tenant(request.tenant)
+    if professional := uuid_param(request, "professional"):
+        professionals = professionals.filter(pk=professional)
+    return service, professionals
+
+
 class AvailabilityView(TenantAPIMixin, APIView):
     """Free slots: `?service=<id>&date=AAAA-MM-DD[&professional=<id>][&exclude=<appointment id>]`.
 
@@ -357,15 +372,7 @@ class AvailabilityView(TenantAPIMixin, APIView):
 
     def get(self, request):
         tenant = request.tenant
-        service_id = uuid_param(request, "service")
-        if service_id is None:
-            raise ValidationError({"service": "Obrigatório."})
-        service = Service.objects.for_tenant(tenant).filter(pk=service_id, is_active=True).first()
-        if service is None:
-            raise ValidationError({"service": "Serviço não encontrado."})
-        professionals = Professional.objects.for_tenant(tenant)
-        if professional := uuid_param(request, "professional"):
-            professionals = professionals.filter(pk=professional)
+        service, professionals = _service_and_professionals(request)
 
         slots = available_slots(
             tenant=tenant,
@@ -375,3 +382,22 @@ class AvailabilityView(TenantAPIMixin, APIView):
             exclude=uuid_param(request, "exclude"),
         )
         return Response({"slots": slots})
+
+
+class NextSlotView(TenantAPIMixin, APIView):
+    """Earliest free slot: `?service=<id>[&from=AAAA-MM-DD][&professional=<id>]`.
+
+    Looks up to `NEXT_SLOT_SEARCH_DAYS` days ahead from `from` (default: today in the
+    tenant's timezone). Answers `{"slot": null}` when nothing is free in that range.
+    """
+
+    tenant_permissions = {"read": VIEW}
+
+    def get(self, request):
+        tenant = request.tenant
+        service, professionals = _service_and_professionals(request)
+        today = timezone.now().astimezone(tenant.tzinfo).date()
+        from_day = max(date_param(request, "from") or today, today)
+
+        slot = next_slot(tenant=tenant, service=service, from_day=from_day, professionals=professionals)
+        return Response({"slot": slot, "searched_days": NEXT_SLOT_SEARCH_DAYS})

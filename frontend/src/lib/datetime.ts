@@ -89,3 +89,14 @@ export function formatDateShort(iso: string, timeZone: string, now: Date = new D
   }).format(new Date(iso))
 }
 
+/** "13 a 19 de outubro", "29 de setembro a 5 de outubro", with years only when they differ. */
+export function formatDayRange(first: string, last: string) {
+  const a = parseISO(first)
+  const b = parseISO(last)
+  const sameYear = a.getFullYear() === b.getFullYear()
+  const sameMonth = sameYear && a.getMonth() === b.getMonth()
+  const end = format(b, "d 'de' MMMM", { locale: ptBR })
+  if (sameMonth) return `${format(a, 'd')} a ${end}`
+  if (sameYear) return `${format(a, "d 'de' MMMM", { locale: ptBR })} a ${end}`
+  return `${format(a, "d 'de' MMMM 'de' yyyy", { locale: ptBR })} a ${format(b, "d 'de' MMMM 'de' yyyy", { locale: ptBR })}`
+}

@@ -9,19 +9,20 @@ import { Field } from '@/components/ui/field'
 import { ErrorMessage, Spinner } from '@/components/ui/feedback'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
-import { formatTime, minutesOfDay, shiftDay } from '@/lib/datetime'
+import { dayOf, formatDayLong, formatTime, minutesOfDay, shiftDay } from '@/lib/datetime'
 import { useCurrentTenant } from '@/lib/tenant'
 import type { Appointment, Customer, Professional, Service, Slot } from '@/lib/types'
 import { formatPhone } from '@/lib/phone'
-import { formatMoney } from '@/lib/utils'
+import { capitalize, formatMoney } from '@/lib/utils'
 
-import { useAvailability, useCreateAppointment, useCreateCustomer, useCustomerSearch } from './api'
+import { useAvailability, useCreateAppointment, useCreateCustomer, useCustomerSearch, useNextSlot } from './api'
 import { SlotPicker } from './SlotPicker'
 
 export interface NewAppointmentDefaults {
   day: string
   professionalId?: string
   minutes?: number
+  serviceId?: string
   /** Opened from a customer's page: the customer is already chosen. */
   customer?: Customer
 }
@@ -50,6 +51,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
 
   // The parent remounts this dialog per opening (`key`), so state starts from `defaults`.
   const [serviceId, setServiceId] = useState(() => {
+    if (defaults.serviceId) return defaults.serviceId
     const professional = professionals.find((p) => p.id === defaults.professionalId)
     return professional?.services.length === 1 ? professional.services[0] : ''
   })
@@ -73,6 +75,8 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
 
   const availability = useAvailability(serviceId, day, professionalId)
   const slots = useMemo(() => availability.data ?? [], [availability.data])
+  // Only asked when the chosen day is full: the first free time after it.
+  const nextSlot = useNextSlot(serviceId, shiftDay(day, 1), professionalId, availability.isSuccess && slots.length === 0)
 
   const prefilledSlot = usePrefilledTime
     ? (slots.find(
@@ -211,21 +215,15 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
           ) : availability.isError ? (
             <ErrorMessage>Não foi possível carregar os horários. Tente outro dia.</ErrorMessage>
           ) : slots.length === 0 ? (
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="text-sm text-graphite">
-                Nenhum horário livre neste dia. Tente outro dia ou outro {terms.professional.toLowerCase()}.
-              </p>
-              <Button
-                variant="link"
-                className="text-sm"
-                onClick={() => {
-                  setDay(shiftDay(day, 1))
-                  pickSlot(null)
-                }}
-              >
-                Ver próximo dia
-              </Button>
-            </div>
+            <NoSlotsThisDay
+              next={nextSlot}
+              timeZone={timeZone}
+              professionals={professionals}
+              onPick={(next) => {
+                setDay(dayOf(next.starts_at, timeZone))
+                pickSlot(next)
+              }}
+            />
           ) : (
             <SlotPicker
               slots={slots}
@@ -297,6 +295,45 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
         </div>
       </form>
     </Dialog>
+  )
+}
+
+function NoSlotsThisDay({
+  next,
+  timeZone,
+  professionals,
+  onPick,
+}: {
+  next: ReturnType<typeof useNextSlot>
+  timeZone: string
+  professionals: Professional[]
+  onPick: (slot: Slot) => void
+}) {
+  const slot = next.data?.slot
+  return (
+    <div className="grid gap-2 text-sm">
+      <p className="text-graphite">Nenhum horário livre neste dia.</p>
+      {next.isPending ? (
+        <Spinner label="Procurando o próximo horário livre" />
+      ) : next.isError ? null : slot ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-rule bg-paper px-3 py-2">
+          <span>
+            Próximo livre:{' '}
+            <span className="font-medium">
+              {capitalize(formatDayLong(dayOf(slot.starts_at, timeZone)))}, {formatTime(slot.starts_at, timeZone)}
+            </span>
+            {' '}com {professionals.find((p) => p.id === slot.professional)?.name}
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => onPick(slot)}>
+            Usar este horário
+          </Button>
+        </div>
+      ) : (
+        <p className="text-graphite">
+          Nada livre nos próximos {next.data?.searched_days} dias. Confira o expediente em Configurações.
+        </p>
+      )}
+    </div>
   )
 }
 
