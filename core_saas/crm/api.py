@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q
+from django.db.models import Max, Min, Q
+from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -35,6 +36,9 @@ class CustomerSerializer(serializers.ModelSerializer):
     phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
     tags = TenantPrimaryKeyRelatedField(queryset=Tag.objects.all(), many=True, required=False)
     consents = ConsentSerializer(many=True, read_only=True)
+    # Annotated by CustomerViewSet; absent (null) on create/update responses.
+    last_visit_at = serializers.SerializerMethodField()
+    next_appointment_at = serializers.SerializerMethodField()
 
     class Meta:
         model = Customer
@@ -49,10 +53,20 @@ class CustomerSerializer(serializers.ModelSerializer):
             "notes",
             "tags",
             "consents",
+            "last_visit_at",
+            "next_appointment_at",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
+
+    def get_last_visit_at(self, obj):
+        value = getattr(obj, "last_visit_at", None)
+        return value and serializers.DateTimeField().to_representation(value)
+
+    def get_next_appointment_at(self, obj):
+        value = getattr(obj, "next_appointment_at", None)
+        return value and serializers.DateTimeField().to_representation(value)
 
     def validate_phone(self, value):
         try:
@@ -90,7 +104,19 @@ class CustomerViewSet(
     tenant_permissions = {"read": "crm.view", "write": "crm.manage"}
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        # Status strings instead of importing scheduling (which already depends on crm).
+        open_statuses = ["scheduled", "confirmed"]
+        queryset = (
+            super()
+            .get_queryset()
+            .annotate(
+                last_visit_at=Max("appointments__starts_at", filter=Q(appointments__status="completed")),
+                next_appointment_at=Min(
+                    "appointments__starts_at",
+                    filter=Q(appointments__status__in=open_statuses, appointments__starts_at__gte=timezone.now()),
+                ),
+            )
+        )
         params = self.request.query_params
         if q := params.get("q"):
             digits = "".join(ch for ch in q if ch.isdigit())

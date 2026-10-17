@@ -36,6 +36,12 @@ function settings(pick: (module: SettingsModule) => ComponentType) {
   return async () => ({ Component: pick(await import('@/features/settings/routes')) })
 }
 
+type CustomersModule = typeof import('@/features/customers/routes')
+
+function customers(pick: (module: CustomersModule) => ComponentType) {
+  return async () => ({ Component: pick(await import('@/features/customers/routes')) })
+}
+
 export const router = createBrowserRouter([
   {
     // One error screen for every route below, instead of a blank page.
@@ -59,6 +65,14 @@ export const router = createBrowserRouter([
                   {
                     path: '/agenda',
                     lazy: async () => ({ Component: (await import('@/features/agenda/AgendaPage')).AgendaPage }),
+                  },
+                  {
+                    path: '/clientes',
+                    lazy: customers((m) => m.CustomersRoute),
+                  },
+                  {
+                    path: '/clientes/:customerId',
+                    lazy: customers((m) => m.CustomerRoute),
                   },
                   {
                     path: '/configuracoes',

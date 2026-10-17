@@ -1,5 +1,6 @@
 import { MessageCircle, Phone } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -8,7 +9,7 @@ import { ErrorMessage } from '@/components/ui/feedback'
 import { Textarea } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { formatDayLong, formatTime, dayOf } from '@/lib/datetime'
-import { useCurrentTenant } from '@/lib/tenant'
+import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import type { Appointment } from '@/lib/types'
 import { formatPhone, telHref, whatsappHref } from '@/lib/phone'
 import { capitalize, cn, formatMoney } from '@/lib/utils'
@@ -39,6 +40,7 @@ export function AppointmentDialog({ appointment, ...props }: Props) {
 
 function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props & { appointment: Appointment }) {
   const { tenant, terms } = useCurrentTenant()
+  const { can } = useTenant()
   const action = useAppointmentAction()
   // Which follow-up panel is open under the details.
   const [mode, setMode] = useState<'actions' | 'cancel' | 'reschedule'>('actions')
@@ -93,6 +95,16 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
                 WhatsApp
                 <span className="sr-only">(abre em nova aba)</span>
               </a>
+            </dd>
+          </>
+        )}
+        {can('crm.view') && (
+          <>
+            <dt className="text-graphite">{terms.customer}</dt>
+            <dd>
+              <Link to={`/clientes/${appointment.customer}`} className="font-medium text-brand-fg hover:underline">
+                Ver ficha e histórico
+              </Link>
             </dd>
           </>
         )}

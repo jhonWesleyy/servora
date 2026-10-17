@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
 import { Navigate, NavLink, Outlet } from 'react-router'
 
+import { NoAccess } from '@/components/RequirePermission'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 
@@ -51,17 +51,4 @@ export function SettingsLayout() {
 export function SettingsIndex() {
   const tabs = useSettingsTabs()
   return tabs.length ? <Navigate to={tabs[0].to} replace /> : <NoAccess />
-}
-
-export function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
-  const { can } = useTenant()
-  return can(permission) ? children : <NoAccess />
-}
-
-function NoAccess() {
-  return (
-    <p className="rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-8 text-center text-sm text-graphite">
-      Seu papel nesta empresa não permite alterar estas configurações. Fale com o proprietário ou um administrador.
-    </p>
-  )
 }

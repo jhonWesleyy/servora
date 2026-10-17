@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayOf, formatDayLong, formatTime, isValidDay, minutesOfDay, shiftDay, todayIn, zonedInstant } from './datetime'
+import { dayOf, formatDateShort, formatDayLong, formatTime, isValidDay, minutesOfDay, shiftDay, todayIn, zonedInstant } from './datetime'
 
 const SP = 'America/Sao_Paulo'
 
@@ -28,6 +28,14 @@ describe('datetime', () => {
     expect(isValidDay('2026-10-16')).toBe(true)
     expect(isValidDay('16/10/2026')).toBe(false)
     expect(isValidDay(null)).toBe(false)
+  })
+
+  it('shows short dates with the year only when it differs', () => {
+    const now = new Date('2026-10-16T12:00:00Z')
+    expect(formatDateShort('2026-10-12T15:00:00Z', SP, now)).toBe('12 de out.')
+    expect(formatDateShort('2025-10-12T15:00:00Z', SP, now)).toBe('12 de out. de 2025')
+    // 01:00 UTC on Jan 1st is still Dec 31st in São Paulo
+    expect(formatDateShort('2026-01-01T01:00:00Z', SP, now)).toBe('31 de dez. de 2025')
   })
 })
 

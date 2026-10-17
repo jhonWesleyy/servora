@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { CalendarDays, Check, ChevronsUpDown, LogOut, Settings } from 'lucide-react'
+import { CalendarDays, Check, ChevronsUpDown, LogOut, Settings, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 
 export function AppShell() {
   const { can } = useTenant()
+  const { terms } = useCurrentTenant()
   const canConfigure = ['scheduling.configure', 'scheduling.manage', 'tenant.manage'].some(can)
 
   return (
@@ -22,6 +23,11 @@ export function AppShell() {
             <li>
               <NavItem to="/agenda" icon={<CalendarDays />} label="Agenda" />
             </li>
+            {can('crm.view') && (
+              <li>
+                <NavItem to="/clientes" icon={<Users />} label={terms.customers} />
+              </li>
+            )}
             {canConfigure && (
               <li>
                 <NavItem to="/configuracoes" icon={<Settings />} label="Configurações" />

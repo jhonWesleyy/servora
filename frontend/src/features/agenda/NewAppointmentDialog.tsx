@@ -22,6 +22,8 @@ export interface NewAppointmentDefaults {
   day: string
   professionalId?: string
   minutes?: number
+  /** Opened from a customer's page: the customer is already chosen. */
+  customer?: Customer
 }
 
 interface Props {
@@ -56,7 +58,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
   const [chosenSlot, setSlot] = useState<Slot | null>(null)
   // The clicked grid time stays preselected until the user picks something else.
   const [usePrefilledTime, setUsePrefilledTime] = useState(defaults.minutes !== undefined)
-  const [customer, setCustomer] = useState<Customer | null>(null)
+  const [customer, setCustomer] = useState<Customer | null>(defaults.customer ?? null)
   const [creatingCustomer, setCreatingCustomer] = useState(false)
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)

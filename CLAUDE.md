@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core exists in `core_saas/` (foundation, `crm`, `scheduling`, `quotes`, `work_orders`, JWT auth, internal API); the FastAPI Messaging & AI skeleton exists in `messaging_ai/`; the React SPA lives in `frontend/` (login, tenant choice, agenda).
+AtendePro is a multi-tenant B2B SaaS for service businesses (initially barbershops; later clinics, salons, workshops, schools, etc.). Phase 1 is in progress: the Django Core exists in `core_saas/` (foundation, `crm`, `scheduling`, `quotes`, `work_orders`, JWT auth, internal API); the FastAPI Messaging & AI skeleton exists in `messaging_ai/`; the React SPA lives in `frontend/` (login, tenant choice, agenda, customers, settings).
 
 ## Commands
 
@@ -85,6 +85,7 @@ Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (
 - Multi-niche: screens use `terms` from `useCurrentTenant()` (`src/lib/terms.ts`), never hard-coded "Cliente"/"Barbeiro"; tenant accent color comes from `Tenant.settings.accent_color` (`src/lib/brand.ts`, hex only).
 - UI: Tailwind v4 tokens in `src/index.css` (`paper`, `ink`, `graphite`, `rule`, `brand`...), shadcn-style components in `src/components/ui/` over Radix. oxlint (incl. jsx-a11y and React purity rules) must pass; prefer `key`-based remounts and derived values over setState-in-effect.
 - Permission-aware UI: `/me/` returns each membership's `permissions` (`permissions.roles.permissions_for`); use `useTenant().can(code)` to hide what the role can't do, and `RequirePermission` on routes. Never mirror `ROLE_PERMISSIONS` in the frontend. Settings live in `features/settings/` under `/configuracoes` (services, professionals + weekly hours, time off, company); weekly hours are saved whole via `PUT /scheduling/professionals/{id}/working-hours/`. Times typed in the business's local time go through `zonedInstant` (`src/lib/datetime.ts`).
+- Customers live in `features/customers/` under `/clientes` (search and status filter kept in the URL, detail page with summary, history, data form and LGPD consents). The customer list annotates `last_visit_at` / `next_appointment_at`; appointments accept `ordering=-starts_at` for history. Granting consent always records how it was obtained (`source`). Route guards use `src/components/RequirePermission.tsx`.
 - Confirm actions with `useToast()` (`src/components/ui/toast.tsx`); route failures render `src/app/RouteError.tsx`. Below 768px the agenda renders `AgendaList` instead of the grid (`useMediaQuery`). Agenda shortcuts (N, ←/→, H) are ignored while typing or with a dialog open.
 - Copy is pt-BR, sentence case, active voice; errors say what happened and what to do.
 

@@ -77,3 +77,15 @@ export function zonedInstant(day: string, time: string, timeZone: string) {
   instant = wall - offsetAt(instant) // second pass settles DST transitions
   return new Date(instant).toISOString()
 }
+
+/** "12 de out." in `timeZone`, with the year when it isn't the current one: "12 de out. de 2025". */
+export function formatDateShort(iso: string, timeZone: string, now: Date = new Date()) {
+  const sameYear = todayIn(timeZone, now).slice(0, 4) === dayOf(iso, timeZone).slice(0, 4)
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone,
+    day: 'numeric',
+    month: 'short',
+    year: sameYear ? undefined : 'numeric',
+  }).format(new Date(iso))
+}
+

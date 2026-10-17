@@ -1,9 +1,10 @@
 /** Settings screens, loaded as one chunk and each guarded by the permission the API requires. */
+import { RequirePermission } from '@/components/RequirePermission'
+
 import { CompanyPage } from './CompanyPage'
 import { ProfessionalPage } from './ProfessionalPage'
 import { ProfessionalsPage } from './ProfessionalsPage'
 import { ServicesPage } from './ServicesPage'
-import { RequirePermission } from './SettingsLayout'
 import { TimeOffPage } from './TimeOffPage'
 
 export { SettingsIndex, SettingsLayout } from './SettingsLayout'

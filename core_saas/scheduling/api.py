@@ -284,7 +284,7 @@ class AppointmentViewSet(
     """Agenda. No delete: use the `cancel` action so the history is kept.
 
     Filters: `date_from` / `date_to` (AAAA-MM-DD, inclusive, tenant timezone),
-    `professional`, `customer`, `status`.
+    `professional`, `customer`, `status`; `ordering=-starts_at` for newest first.
     """
 
     queryset = Appointment.objects.select_related("customer", "professional", "service")
@@ -305,6 +305,8 @@ class AppointmentViewSet(
             queryset = queryset.filter(customer_id=customer)
         if status := request.query_params.get("status"):
             queryset = queryset.filter(status=status)
+        if request.query_params.get("ordering") == "-starts_at":
+            queryset = queryset.order_by("-starts_at")
         return queryset
 
     def perform_create(self, serializer):

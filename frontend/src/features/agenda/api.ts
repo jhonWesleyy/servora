@@ -87,6 +87,8 @@ function useInvalidateAgenda() {
       queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'appointments'] }),
       queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'availability'] }),
       queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'time-off'] }),
+      // Customers show their last visit and next appointment.
+      queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'customers'] }),
     ])
 }
 
@@ -131,8 +133,11 @@ export function useAppointmentAction() {
 }
 
 export function useCreateCustomer() {
+  const queryClient = useQueryClient()
+  const { membership } = useTenant()
   return useMutation({
     mutationFn: (body: { full_name: string; phone: string }) =>
       api<Customer>('/crm/customers/', { method: 'POST', body: { ...body, source: 'manual' } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'customers'] }),
   })
 }

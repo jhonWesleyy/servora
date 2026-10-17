@@ -89,3 +89,45 @@ def test_consent_is_upserted_and_audited(client, tenant, staff):
 def test_tag_names_are_unique_case_insensitive(client):
     assert client.post("/api/v1/crm/tags/", {"name": "VIP"}, format="json").status_code == 201
     assert client.post("/api/v1/crm/tags/", {"name": "vip"}, format="json").status_code == 400
+
+
+def test_list_shows_last_visit_and_next_appointment(client, tenant):
+    from datetime import timedelta
+
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    from scheduling.models import Appointment, Professional, Service
+
+    ana = Customer.objects.create(tenant=tenant, full_name="Ana")
+    Customer.objects.create(tenant=tenant, full_name="Bia")
+    pro = Professional.objects.create(tenant=tenant, name="Carlos")
+    service = Service.objects.create(tenant=tenant, name="Corte", duration_minutes=30, price=50)
+    now = timezone.now().replace(microsecond=0)
+
+    def book(days, status):
+        starts = now + timedelta(days=days)
+        return Appointment.objects.create(
+            tenant=tenant,
+            customer=ana,
+            professional=pro,
+            service=service,
+            starts_at=starts,
+            ends_at=starts + timedelta(minutes=30),
+            price=50,
+            status=status,
+        )
+
+    visit = book(-10, "completed")
+    book(-3, "no_show")  # not a visit
+    upcoming = book(2, "confirmed")
+    book(1, "cancelled")  # not upcoming
+
+    rows = {c["full_name"]: c for c in client.get(URL).json()["results"]}
+    assert parse_datetime(rows["Ana"]["last_visit_at"]) == visit.starts_at
+    assert parse_datetime(rows["Ana"]["next_appointment_at"]) == upcoming.starts_at
+    assert rows["Bia"]["last_visit_at"] is None and rows["Bia"]["next_appointment_at"] is None
+
+    history = client.get("/api/v1/scheduling/appointments/", {"customer": str(ana.id), "ordering": "-starts_at"})
+    starts = [a["starts_at"] for a in history.json()["results"]]
+    assert starts == sorted(starts, reverse=True) and len(starts) == 4
