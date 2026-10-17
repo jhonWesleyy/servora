@@ -163,3 +163,21 @@ def test_members_show_their_linked_professional(owner_client, tenant, make_membe
     Professional.objects.create(tenant=tenant, name="Carlos", membership=staff)
     rows = {m["id"]: m for m in owner_client.get(MEMBERS).json()["results"]}
     assert rows[str(staff.id)]["professional"]["name"] == "Carlos"
+
+
+def test_admin_cannot_reinvite_a_former_owner(tenant, owner_client, make_member, api_for):
+    make_member(tenant, role=Role.OWNER, email="ex-dono@example.com", is_active=False)
+    admin = api_for(make_member(tenant, role=Role.ADMIN).user, tenant)
+    assert invite(admin, email="ex-dono@example.com").status_code == 400
+    assert not Invitation.objects.filter(email="ex-dono@example.com").exists()
+    assert invite(owner_client, email="ex-dono@example.com").status_code == 201
+
+
+def test_accepting_never_changes_an_active_members_role(tenant, owner_client, make_member):
+    former = make_member(tenant, role=Role.ADMIN, email="volta@example.com", is_active=False)
+    token = invite(owner_client, email="volta@example.com", role=Role.STAFF).json()["token"]
+    # Reactivated as owner after the invite went out.
+    Membership.objects.filter(pk=former.pk).update(is_active=True, role=Role.OWNER)
+    assert APIClient().post(public(token, "accept/"), {"password": "s3nha-forte!"}, format="json").status_code == 200
+    former.refresh_from_db()
+    assert former.role == Role.OWNER and former.is_active

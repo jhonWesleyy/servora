@@ -44,8 +44,13 @@ def create_invitation(*, actor: Membership, email: str, role: str) -> tuple[Invi
     email = email.strip().lower()
     check_can_assign(actor, role)
     tenant = actor.tenant
-    if Membership.objects.filter(tenant=tenant, user__email__iexact=email, is_active=True).exists():
-        raise ValidationError({"email": "Esta pessoa já faz parte da equipe."})
+    existing = Membership.objects.filter(tenant=tenant, user__email__iexact=email).first()
+    if existing is not None:
+        if existing.is_active:
+            raise ValidationError({"email": "Esta pessoa já faz parte da equipe."})
+        # Accepting reactivates this membership with the invited role, so the same rules as
+        # editing it apply (an admin can't bring back a former owner as someone else).
+        check_can_manage(actor, existing)
     Invitation.objects.filter(tenant=tenant, email=email, accepted_at=None, revoked_at=None).update(
         revoked_at=timezone.now()
     )
@@ -75,9 +80,15 @@ def accept_invitation(invitation: Invitation, user) -> Membership:
     invitation = Invitation.objects.select_for_update().get(pk=invitation.pk)
     if invitation.status != "pending":
         raise ValidationError("Este convite não é mais válido. Peça um novo.")
-    membership, _ = Membership.objects.update_or_create(
-        tenant=invitation.tenant, user=user, defaults={"role": invitation.role, "is_active": True}
-    )
+    membership = Membership.objects.filter(tenant=invitation.tenant, user=user).first()
+    if membership is None:
+        membership = Membership.objects.create(tenant=invitation.tenant, user=user, role=invitation.role)
+    elif not membership.is_active:
+        membership.role = invitation.role
+        membership.is_active = True
+        membership.save(update_fields=["role", "is_active", "updated_at"])
+    # Already active (e.g. reactivated after the invite was sent): an invite never changes a
+    # current member's role; that goes through PATCH /members/ and its rules.
     invitation.accepted_at = timezone.now()
     invitation.accepted_by = user
     invitation.save(update_fields=["accepted_at", "accepted_by", "updated_at"])
