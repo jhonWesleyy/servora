@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { CalendarDays, Check, ChevronsUpDown, LogOut, Settings, Users } from 'lucide-react'
+import { CalendarDays, Check, ChevronsUpDown, ClipboardList, FileText, LogOut, Settings, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 
@@ -26,6 +26,16 @@ export function AppShell() {
             {can('crm.view') && (
               <li>
                 <NavItem to="/clientes" icon={<Users />} label={terms.customers} />
+              </li>
+            )}
+            {can('quotes.view') && (
+              <li>
+                <NavItem to="/orcamentos" icon={<FileText />} label="Orçamentos" />
+              </li>
+            )}
+            {can('work_orders.view') && (
+              <li>
+                <NavItem to="/ordens" icon={<ClipboardList />} label="Ordens de serviço" />
               </li>
             )}
             {canConfigure && (

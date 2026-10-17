@@ -34,6 +34,7 @@ export function useCustomer(id: string) {
   return useQuery({
     queryKey: useKey('detail', id),
     queryFn: () => api<Customer>(`/crm/customers/${id}/`),
+    enabled: !!id,
   })
 }
 

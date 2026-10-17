@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from audit.services import record
 from common.document_serializers import LineItemSerializer, PricedDocumentSerializer
 from common.serializers import TenantPrimaryKeyRelatedField
-from common.views import TenantScopedMixin, uuid_param
+from common.views import TenantScopedMixin, search_documents, uuid_param
 from crm.models import Customer, CustomerStatus
 from permissions.roles import role_has_permission
 from quotes.models import Quote, QuoteItem, QuoteStatus
@@ -26,8 +26,11 @@ class QuoteSerializer(PricedDocumentSerializer):
     customer = TenantPrimaryKeyRelatedField(queryset=Customer.objects.all())
     items = QuoteItemSerializer(many=True, required=False)
     discount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False)
+    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    customer_phone = serializers.CharField(source="customer.phone", read_only=True)
     is_expired = serializers.BooleanField(read_only=True)
     work_order = serializers.SerializerMethodField()
+    work_order_number = serializers.SerializerMethodField()
 
     class Meta:
         model = Quote
@@ -35,6 +38,8 @@ class QuoteSerializer(PricedDocumentSerializer):
             "id",
             "number",
             "customer",
+            "customer_name",
+            "customer_phone",
             "status",
             "valid_until",
             "notes",
@@ -47,6 +52,7 @@ class QuoteSerializer(PricedDocumentSerializer):
             "decided_at",
             "rejection_reason",
             "work_order",
+            "work_order_number",
             "created_at",
             "updated_at",
         ]
@@ -66,6 +72,10 @@ class QuoteSerializer(PricedDocumentSerializer):
         work_order = getattr(quote, "work_order", None)
         return str(work_order.id) if work_order is not None else None
 
+    def get_work_order_number(self, quote):
+        work_order = getattr(quote, "work_order", None)
+        return work_order.number if work_order is not None else None
+
     def validate(self, attrs):
         if self.instance is not None and self.instance.status != QuoteStatus.DRAFT:
             raise serializers.ValidationError("Somente rascunhos podem ser editados. Use `revise` antes.")
@@ -73,7 +83,7 @@ class QuoteSerializer(PricedDocumentSerializer):
 
 
 class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
-    """Orçamentos. Only drafts can be edited or deleted. Filters: `status`, `customer`.
+    """Orçamentos. Only drafts can be edited or deleted. Filters: `status`, `customer`, `q`.
 
     Actions: `send`, `approve`, `reject` (`{"reason"}`), `revise` (back to draft),
     `convert` (approved → work order; also needs `work_orders.manage`).
@@ -89,7 +99,7 @@ class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             queryset = queryset.filter(status=status_)
         if customer := uuid_param(self.request, "customer"):
             queryset = queryset.filter(customer_id=customer)
-        return queryset
+        return search_documents(queryset, self.request)
 
     def perform_destroy(self, instance):
         if instance.status != QuoteStatus.DRAFT:

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
 import { useTenant } from '@/lib/tenant'
-import type { Appointment, Customer, Page, Professional, Service, Slot, TimeOff, WorkingHours } from '@/lib/types'
+import type { Appointment, Customer, CustomerStatus, Page, Professional, Service, Slot, TimeOff, WorkingHours } from '@/lib/types'
 
 // Every key starts with the tenant id, so cached data can never cross companies.
 function useKey(...parts: unknown[]) {
@@ -166,7 +166,7 @@ export function useCreateCustomer() {
   const queryClient = useQueryClient()
   const { membership } = useTenant()
   return useMutation({
-    mutationFn: (body: { full_name: string; phone: string }) =>
+    mutationFn: (body: { full_name: string; phone: string; status?: CustomerStatus }) =>
       api<Customer>('/crm/customers/', { method: 'POST', body: { ...body, source: 'manual' } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'customers'] }),
   })

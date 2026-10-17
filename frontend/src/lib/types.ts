@@ -168,3 +168,57 @@ export interface TimeOff {
   ends_at: string
   reason: string
 }
+
+/** A priced line on a quote or work order; `total` is computed by the API. */
+export interface LineItem {
+  id?: string
+  service: string | null
+  description: string
+  quantity: string
+  unit_price: string
+  total?: string
+}
+
+interface PricedDocument {
+  id: string
+  number: number
+  customer: string
+  customer_name: string
+  customer_phone: string
+  notes: string
+  items: LineItem[]
+  subtotal: string
+  discount: string
+  total: string
+  created_at: string
+  updated_at: string
+}
+
+export type QuoteStatus = 'draft' | 'sent' | 'approved' | 'rejected' | 'converted'
+
+export interface Quote extends PricedDocument {
+  status: QuoteStatus
+  valid_until: string | null
+  /** Sent and past `valid_until`: can't be approved until revised. */
+  is_expired: boolean
+  sent_at: string | null
+  decided_at: string | null
+  rejection_reason: string
+  work_order: string | null
+  work_order_number: number | null
+}
+
+export type WorkOrderStatus = 'open' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled'
+
+export interface WorkOrder extends PricedDocument {
+  status: WorkOrderStatus
+  quote: string | null
+  quote_number: number | null
+  assigned_to: string | null
+  assigned_to_name: string | null
+  scheduled_for: string | null
+  started_at: string | null
+  completed_at: string | null
+  cancelled_at: string | null
+  history: { from_status: string; to_status: WorkOrderStatus; note: string; actor: string | null; created_at: string }[]
+}

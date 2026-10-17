@@ -36,6 +36,13 @@ function settings(pick: (module: SettingsModule) => ComponentType) {
   return async () => ({ Component: pick(await import('@/features/settings/routes')) })
 }
 
+type DocumentsModule = typeof import('@/features/documents/routes')
+
+/** Quotes and work orders share one lazily loaded chunk. */
+function documents(pick: (module: DocumentsModule) => ComponentType) {
+  return async () => ({ Component: pick(await import('@/features/documents/routes')) })
+}
+
 type CustomersModule = typeof import('@/features/customers/routes')
 
 function customers(pick: (module: CustomersModule) => ComponentType) {
@@ -79,6 +86,12 @@ export const router = createBrowserRouter([
                     path: '/clientes/:customerId',
                     lazy: customers((m) => m.CustomerRoute),
                   },
+                  { path: '/orcamentos', lazy: documents((m) => m.QuotesRoute) },
+                  { path: '/orcamentos/novo', lazy: documents((m) => m.NewQuoteRoute) },
+                  { path: '/orcamentos/:quoteId', lazy: documents((m) => m.QuoteRoute) },
+                  { path: '/ordens', lazy: documents((m) => m.WorkOrdersRoute) },
+                  { path: '/ordens/nova', lazy: documents((m) => m.NewWorkOrderRoute) },
+                  { path: '/ordens/:workOrderId', lazy: documents((m) => m.WorkOrderRoute) },
                   {
                     path: '/configuracoes',
                     lazy: settings((m) => m.SettingsLayout),

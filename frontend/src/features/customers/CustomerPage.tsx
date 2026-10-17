@@ -12,6 +12,7 @@ import { Input, Select, Textarea } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { useProfessionals, useServices } from '@/features/agenda/api'
 import { NewAppointmentDialog } from '@/features/agenda/NewAppointmentDialog'
+import { CustomerDocuments } from '@/features/documents/CustomerDocuments'
 import { PILL_STYLES, STATUS_LABELS as APPOINTMENT_STATUS_LABELS } from '@/features/agenda/status'
 import { ApiError } from '@/lib/api'
 import { dayOf, formatDateShort, formatDayLong, formatTime, todayIn } from '@/lib/datetime'
@@ -89,6 +90,7 @@ function CustomerDetail({ customer }: { customer: Customer }) {
         <div className="grid gap-8">
           <Summary customer={customer} />
           <History customerId={customer.id} />
+          <CustomerDocuments customerId={customer.id} />
         </div>
         <div className="grid gap-8">
           <DataSection key={customer.updated_at} customer={customer} />

@@ -179,3 +179,25 @@ def test_quotes_are_scoped_to_tenant(client, create_quote, other_tenant):
     foreign = Quote.objects.create(tenant=other_tenant, customer=other_customer, number=1)
     assert client.get(URL).json()["count"] == 1
     assert client.get(f"{URL}{foreign.id}/").status_code == 404
+
+
+def test_list_shows_customer_and_searches_by_number_or_name(client, create_quote, tenant):
+    first = create_quote()
+    other = Customer.objects.create(tenant=tenant, full_name="Bruno Lima", phone="5511912345678")
+    create_quote(customer=str(other.id))
+
+    rows = client.get(URL).json()["results"]
+    assert [(q["number"], q["customer_name"]) for q in rows] == [(2, "Bruno Lima"), (1, "Ana")]
+    assert [q["number"] for q in client.get(URL, {"q": "1"}).json()["results"]] == [1]
+    assert [q["number"] for q in client.get(URL, {"q": "#2"}).json()["results"]] == [2]
+    assert [q["number"] for q in client.get(URL, {"q": "bruno"}).json()["results"]] == [2]
+    assert [q["number"] for q in client.get(URL, {"q": "91234-5678"}).json()["results"]] == []  # not only digits
+    assert [q["number"] for q in client.get(URL, {"q": "912345678"}).json()["results"]] == [2]
+
+    action(client, first, "send")
+    action(client, first, "approve")
+    action(client, first, "convert")
+    converted = client.get(f"{URL}{first['id']}/").json()
+    assert converted["work_order_number"] == 1
+    work_order = client.get(f"/api/v1/work-orders/{converted['work_order']}/").json()
+    assert work_order["quote_number"] == 1 and work_order["customer_name"] == "Ana"

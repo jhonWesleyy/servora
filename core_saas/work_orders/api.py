@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from audit.services import record
 from common.document_serializers import LineItemSerializer, PricedDocumentSerializer
 from common.serializers import TenantPrimaryKeyRelatedField
-from common.views import TenantScopedMixin, uuid_param
+from common.views import TenantScopedMixin, search_documents, uuid_param
 from crm.models import Customer
 from scheduling.models import Professional
 from work_orders.models import WorkOrder, WorkOrderHistory, WorkOrderItem, WorkOrderStatus
@@ -34,6 +34,10 @@ class WorkOrderSerializer(PricedDocumentSerializer):
     items = WorkOrderItemSerializer(many=True, required=False)
     discount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False)
     history = HistorySerializer(many=True, read_only=True)
+    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    customer_phone = serializers.CharField(source="customer.phone", read_only=True)
+    assigned_to_name = serializers.CharField(source="assigned_to.name", read_only=True, default=None)
+    quote_number = serializers.IntegerField(source="quote.number", read_only=True, default=None)
 
     class Meta:
         model = WorkOrder
@@ -41,8 +45,12 @@ class WorkOrderSerializer(PricedDocumentSerializer):
             "id",
             "number",
             "customer",
+            "customer_name",
+            "customer_phone",
             "quote",
+            "quote_number",
             "assigned_to",
+            "assigned_to_name",
             "status",
             "scheduled_for",
             "notes",
@@ -88,12 +96,14 @@ class WorkOrderViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """No delete: use `cancel`. Filters: `status`, `customer`, `assigned_to`.
+    """No delete: use `cancel`. Filters: `status`, `customer`, `assigned_to`, `q`.
 
     Actions (optional `{"note"}`): `start` (also resumes), `hold`, `complete`, `cancel`.
     """
 
-    queryset = WorkOrder.objects.select_related("customer", "assigned_to").prefetch_related("items", "history__actor")
+    queryset = WorkOrder.objects.select_related("customer", "assigned_to", "quote").prefetch_related(
+        "items", "history__actor"
+    )
     serializer_class = WorkOrderSerializer
     tenant_permissions = {"read": "work_orders.view", "write": "work_orders.manage"}
 
@@ -106,7 +116,7 @@ class WorkOrderViewSet(
             queryset = queryset.filter(customer_id=customer)
         if assigned_to := uuid_param(request, "assigned_to"):
             queryset = queryset.filter(assigned_to_id=assigned_to)
-        return queryset
+        return search_documents(queryset, request)
 
     def perform_create(self, serializer):
         super().perform_create(serializer)

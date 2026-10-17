@@ -1,6 +1,6 @@
 import uuid
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import IsAuthenticated
@@ -46,3 +46,18 @@ def uuid_param(request, name):
         return uuid.UUID(value)
     except ValueError:
         raise ValidationError({name: "UUID inválido."}) from None
+
+
+def search_documents(queryset, request):
+    """`?q=` on quotes/work orders: digits match the document number (or, from 4 digits on,
+    the customer's phone); text matches the customer's name."""
+    q = request.query_params.get("q", "").strip()
+    if not q:
+        return queryset
+    digits = "".join(ch for ch in q if ch.isdigit())
+    if digits and digits == q.lstrip("#").strip():
+        match = Q(number=int(digits)) if len(digits) <= 9 else Q(pk__in=[])
+        if len(digits) >= 4:  # a few digits are a document number, not a phone
+            match |= Q(customer__phone__contains=digits)
+        return queryset.filter(match)
+    return queryset.filter(customer__full_name__icontains=q)
