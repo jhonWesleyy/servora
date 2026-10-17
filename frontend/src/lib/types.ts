@@ -28,6 +28,38 @@ export interface Me {
   memberships: Membership[]
 }
 
+/** A login with access to the current tenant (GET /members/). */
+export interface Member {
+  id: string
+  email: string
+  full_name: string
+  role: Role
+  is_active: boolean
+  /** The professional this login is linked to, if any. */
+  professional: { id: string; name: string } | null
+  created_at: string
+}
+
+export interface Invitation {
+  id: string
+  email: string
+  role: Role
+  status: 'pending' | 'expired'
+  invited_by: string
+  expires_at: string
+  created_at: string
+}
+
+/** Public preview of an invitation link (no login needed). */
+export interface InvitationPreview {
+  tenant_name: string
+  email: string
+  role: Role
+  /** The e-mail already has an AtendePro account: accepting asks for its password. */
+  has_account: boolean
+  expires_at: string
+}
+
 export interface Tenant {
   id: string
   name: string

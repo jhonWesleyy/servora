@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
 import { useTenant } from '@/lib/tenant'
-import type { Page, Professional, Service, Tenant, TimeOff } from '@/lib/types'
+import type { Invitation, Member, Page, Professional, Role, Service, Tenant, TimeOff } from '@/lib/types'
 
 const ALL = { page_size: 500 }
 
@@ -52,10 +52,10 @@ export function useAllProfessionals() {
   })
 }
 
-export type ProfessionalInput = Pick<Professional, 'name' | 'services' | 'is_active'>
+export type ProfessionalInput = Pick<Professional, 'name' | 'services' | 'is_active' | 'membership'>
 
 export function useSaveProfessional() {
-  const invalidate = useInvalidate('professionals')
+  const invalidate = useInvalidate('professionals', 'members')
   return useMutation({
     mutationFn: ({ id, ...body }: Partial<ProfessionalInput> & { id?: string }) =>
       id
@@ -125,4 +125,62 @@ export function useSaveTenant() {
       api<Tenant>('/tenant/', { method: 'PATCH', body }),
     onSuccess: (tenant) => queryClient.setQueryData(['tenant', tenant.id], tenant),
   })
+}
+
+// --- Team -------------------------------------------------------------------
+
+export function useMembers(enabled = true) {
+  return useQuery({
+    queryKey: [useTenantKey(), 'members'],
+    queryFn: async () => (await api<Page<Member>>('/members/', { query: ALL })).results,
+    enabled,
+  })
+}
+
+export function useSaveMember() {
+  const invalidate = useInvalidate('members')
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; role?: Role; is_active?: boolean }) =>
+      api<Member>(`/members/${id}/`, { method: 'PATCH', body }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useInvitations() {
+  return useQuery({
+    queryKey: [useTenantKey(), 'invitations'],
+    queryFn: async () => (await api<Page<Invitation>>('/invitations/', { query: ALL })).results,
+  })
+}
+
+/** The answer carries the one-time `token` for the link; the API never shows it again. */
+export type CreatedInvitation = Invitation & { token: string }
+
+export function useCreateInvitation() {
+  const invalidate = useInvalidate('invitations')
+  return useMutation({
+    mutationFn: (body: { email: string; role: Role }) =>
+      api<CreatedInvitation>('/invitations/', { method: 'POST', body }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useResendInvitation() {
+  const invalidate = useInvalidate('invitations')
+  return useMutation({
+    mutationFn: (id: string) => api<CreatedInvitation>(`/invitations/${id}/resend/`, { method: 'POST' }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRevokeInvitation() {
+  const invalidate = useInvalidate('invitations')
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/invitations/${id}/`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  })
+}
+
+export function invitationLink(token: string) {
+  return `${window.location.origin}/convite/${token}`
 }

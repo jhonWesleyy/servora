@@ -12,6 +12,7 @@ export function useSettingsTabs() {
     { to: 'servicos', label: 'Serviços', allowed: can('scheduling.configure') },
     { to: 'profissionais', label: terms.professionals, allowed: can('scheduling.configure') },
     { to: 'bloqueios', label: 'Folgas e bloqueios', allowed: can('scheduling.manage') },
+    { to: 'equipe', label: 'Equipe', allowed: can('members.view') },
     { to: 'empresa', label: 'Empresa', allowed: can('tenant.manage') },
   ].filter((tab) => tab.allowed)
 }

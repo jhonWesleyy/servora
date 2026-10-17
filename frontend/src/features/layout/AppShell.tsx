@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 export function AppShell() {
   const { can } = useTenant()
   const { terms } = useCurrentTenant()
-  const canConfigure = ['scheduling.configure', 'scheduling.manage', 'tenant.manage'].some(can)
+  const canConfigure = ['scheduling.configure', 'scheduling.manage', 'tenant.manage', 'members.view'].some(can)
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">

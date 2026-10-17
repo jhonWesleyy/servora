@@ -48,6 +48,11 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       {
+        // Works logged in or not: accepting logs in as the invited person.
+        path: '/convite/:token',
+        lazy: async () => ({ Component: (await import('@/features/auth/AcceptInvitationPage')).AcceptInvitationPage }),
+      },
+      {
         element: <RequireAnonymous />,
         children: [{ path: '/entrar', element: <LoginPage /> }],
       },
@@ -83,6 +88,7 @@ export const router = createBrowserRouter([
                       { path: 'profissionais', lazy: settings((m) => m.ProfessionalsRoute) },
                       { path: 'profissionais/:professionalId', lazy: settings((m) => m.ProfessionalRoute) },
                       { path: 'bloqueios', lazy: settings((m) => m.TimeOffRoute) },
+                      { path: 'equipe', lazy: settings((m) => m.TeamRoute) },
                       { path: 'empresa', lazy: settings((m) => m.CompanyRoute) },
                     ],
                   },

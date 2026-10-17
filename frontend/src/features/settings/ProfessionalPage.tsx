@@ -5,14 +5,21 @@ import { Link, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { ErrorMessage, Spinner } from '@/components/ui/feedback'
-import { Input } from '@/components/ui/input'
+import { Input, Select } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
-import { useCurrentTenant } from '@/lib/tenant'
+import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import type { Professional, Service } from '@/lib/types'
 import { cn, formatMoney } from '@/lib/utils'
 
-import { useAllProfessionals, useAllServices, useProfessionalWeek, useSaveProfessional, useSaveWeek } from './api'
+import {
+  useAllProfessionals,
+  useAllServices,
+  useMembers,
+  useProfessionalWeek,
+  useSaveProfessional,
+  useSaveWeek,
+} from './api'
 import type { WeekInterval } from './api'
 import { WEEKDAYS, describeDay, validateWeek, weekFromApi, weekToApi, type Week } from './week'
 
@@ -56,6 +63,13 @@ function ProfileSection({ professional, services }: { professional: Professional
   const save = useSaveProfessional()
   const [name, setName] = useState(professional.name)
   const [chosen, setChosen] = useState(() => new Set(professional.services))
+  const [membershipId, setMembershipId] = useState(professional.membership ?? '')
+  const { can } = useTenant()
+  const members = useMembers(can('members.view'))
+  // Active logins not already linked to another professional.
+  const linkable = (members.data ?? []).filter(
+    (m) => (m.is_active || m.id === professional.membership) && (!m.professional || m.professional.id === professional.id),
+  )
   const [error, setError] = useState<string | null>(null)
   const activeServices = services.filter((s) => s.is_active || chosen.has(s.id))
 
@@ -85,12 +99,32 @@ function ProfileSection({ professional, services }: { professional: Professional
         onSubmit={(event) => {
           event.preventDefault()
           if (name.trim().length < 2) return setError('Informe o nome.')
-          void submit({ name: name.trim(), services: [...chosen] }, `Dados de ${name.trim()} salvos.`)
+          void submit(
+            { name: name.trim(), services: [...chosen], ...(members.data && { membership: membershipId || null }) },
+            `Dados de ${name.trim()} salvos.`,
+          )
         }}
       >
         <Field label="Nome" className="sm:max-w-sm">
           <Input value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
+        {members.data && (
+          <Field
+            label="Acesso ao sistema"
+            hint="O login de quem é este profissional. Convide a pessoa na aba Equipe para ela aparecer aqui."
+            className="sm:max-w-sm"
+          >
+            <Select value={membershipId} onChange={(event) => setMembershipId(event.target.value)}>
+              <option value="">Sem login vinculado</option>
+              {linkable.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.full_name || member.email}
+                  {member.full_name ? ` (${member.email})` : ''}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <fieldset>
           <legend className="text-sm font-medium">Serviços que realiza</legend>
           {activeServices.length === 0 ? (

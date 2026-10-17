@@ -1,0 +1,165 @@
+from datetime import timedelta
+
+import pytest
+from django.conf import settings
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from audit.models import AuditLog
+from identity.invitations import hash_token
+from identity.models import Invitation, Membership, User
+from permissions.roles import Role
+from scheduling.models import Professional
+
+pytestmark = pytest.mark.django_db
+
+INVITATIONS = "/api/v1/invitations/"
+MEMBERS = "/api/v1/members/"
+COOKIE = settings.JWT_REFRESH_COOKIE["key"]
+
+
+def public(token, suffix=""):
+    return f"/api/v1/auth/invitations/{token}/{suffix}"
+
+
+@pytest.fixture
+def owner(tenant, make_member):
+    return make_member(tenant, role=Role.OWNER)
+
+
+@pytest.fixture
+def owner_client(owner, tenant, api_for):
+    return api_for(owner.user, tenant)
+
+
+def invite(client, email="nova@example.com", role=Role.STAFF):
+    return client.post(INVITATIONS, {"email": email, "role": role}, format="json")
+
+
+def test_invite_token_is_shown_once_and_only_its_hash_is_stored(owner_client, tenant):
+    response = invite(owner_client, email="Nova@Example.com")
+    assert response.status_code == 201
+    token = response.json()["token"]
+
+    invitation = Invitation.objects.get(tenant=tenant)
+    assert invitation.email == "nova@example.com"
+    assert invitation.token_hash == hash_token(token) != token
+    listed = owner_client.get(INVITATIONS).json()["results"]
+    assert [i["email"] for i in listed] == ["nova@example.com"] and "token" not in listed[0]
+    assert AuditLog.objects.filter(action="identity.invitation_created").exists()
+
+
+def test_who_may_invite(tenant, make_member, api_for, owner_client):
+    staff = make_member(tenant, role=Role.STAFF)
+    admin = make_member(tenant, role=Role.ADMIN)
+    assert invite(api_for(staff.user, tenant)).status_code == 403
+    assert invite(api_for(admin.user, tenant), role=Role.ADMIN).status_code == 201
+    response = invite(api_for(admin.user, tenant), email="dono@example.com", role=Role.OWNER)
+    assert response.status_code == 400 and "role" in response.json()
+    # Someone already on the team isn't invited again.
+    assert invite(owner_client, email=staff.user.email).status_code == 400
+
+
+def test_new_person_accepts_and_is_logged_in(owner_client, tenant):
+    token = invite(owner_client).json()["token"]
+    client = APIClient()
+
+    preview = client.get(public(token)).json()
+    assert preview["tenant_name"] == tenant.name and preview["has_account"] is False
+
+    weak = client.post(public(token, "accept/"), {"full_name": "Nova", "password": "123"}, format="json")
+    assert weak.status_code == 400 and "password" in weak.json()
+
+    response = client.post(
+        public(token, "accept/"), {"full_name": "Nova Pessoa", "password": "s3nha-forte!"}, format="json"
+    )
+    assert response.status_code == 200
+    assert response.json()["tenant_id"] == str(tenant.id)
+    assert response.cookies[COOKIE]["httponly"]
+    user = User.objects.get(email="nova@example.com")
+    assert user.full_name == "Nova Pessoa"
+    assert Membership.objects.get(tenant=tenant, user=user).role == Role.STAFF
+
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.json()['access']}")
+    assert client.get("/api/v1/me/").json()["memberships"][0]["tenant_id"] == str(tenant.id)
+    # Single use.
+    assert APIClient().get(public(token)).status_code == 404
+    assert AuditLog.objects.filter(action="identity.invitation_accepted", actor=user, tenant=tenant).exists()
+
+
+def test_existing_account_must_confirm_its_password(owner_client, tenant, other_tenant, make_member):
+    elsewhere = make_member(other_tenant, role=Role.OWNER, email="carla@example.com")
+    token = invite(owner_client, email="carla@example.com").json()["token"]
+    client = APIClient()
+    assert client.get(public(token)).json()["has_account"] is True
+
+    wrong = client.post(public(token, "accept/"), {"password": "outra-senha"}, format="json")
+    assert wrong.status_code == 400
+    assert AuditLog.objects.filter(action="auth.invitation_failed", tenant=tenant).exists()
+    assert not Membership.objects.filter(tenant=tenant, user=elsewhere.user).exists()
+
+    assert client.post(public(token, "accept/"), {"password": "s3nha-forte!"}, format="json").status_code == 200
+    assert Membership.objects.filter(user=elsewhere.user, is_active=True).count() == 2
+    elsewhere.user.refresh_from_db()
+    assert elsewhere.user.full_name == ""  # an existing account keeps its data
+
+
+def test_expired_revoked_and_replaced_links_stop_working(owner_client, tenant):
+    expired = invite(owner_client, email="a@example.com").json()["token"]
+    Invitation.objects.filter(email="a@example.com").update(expires_at=timezone.now() - timedelta(minutes=1))
+    assert APIClient().get(public(expired)).status_code == 404
+
+    revoked = invite(owner_client, email="b@example.com").json()
+    assert owner_client.delete(f"{INVITATIONS}{revoked['id']}/").status_code == 204
+    assert APIClient().post(public(revoked["token"], "accept/"), {}, format="json").status_code == 404
+
+    first = invite(owner_client, email="c@example.com").json()
+    second = owner_client.post(f"{INVITATIONS}{first['id']}/resend/").json()
+    assert APIClient().get(public(first["token"])).status_code == 404
+    assert APIClient().get(public(second["token"])).status_code == 200
+    # Expired invites stay listed (to send a new link); revoked and replaced ones don't.
+    listed = {i["email"]: i["status"] for i in owner_client.get(INVITATIONS).json()["results"]}
+    assert listed == {"a@example.com": "expired", "c@example.com": "pending"}
+
+
+def test_invitations_are_scoped_to_the_tenant(owner_client, other_tenant, make_member, api_for):
+    invitation = invite(owner_client).json()
+    outsider = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
+    assert outsider.get(INVITATIONS).json()["results"] == []
+    assert outsider.delete(f"{INVITATIONS}{invitation['id']}/").status_code == 404
+    assert outsider.post(f"{INVITATIONS}{invitation['id']}/resend/").status_code == 404
+
+
+def test_member_role_and_access_changes(tenant, other_tenant, owner, owner_client, make_member, api_for):
+    admin = make_member(tenant, role=Role.ADMIN)
+    staff = make_member(tenant, role=Role.STAFF)
+    admin_client = api_for(admin.user, tenant)
+
+    assert admin_client.patch(f"{MEMBERS}{staff.id}/", {"role": Role.ADMIN}, format="json").status_code == 200
+    assert admin_client.patch(f"{MEMBERS}{admin.id}/", {"role": Role.STAFF}, format="json").status_code == 400
+    assert admin_client.patch(f"{MEMBERS}{owner.id}/", {"is_active": False}, format="json").status_code == 400
+    assert admin_client.patch(f"{MEMBERS}{staff.id}/", {"role": Role.OWNER}, format="json").status_code == 400
+    assert owner_client.patch(f"{MEMBERS}{owner.id}/", {"is_active": False}, format="json").status_code == 400
+
+    assert owner_client.patch(f"{MEMBERS}{staff.id}/", {"is_active": False}, format="json").status_code == 200
+    assert api_for(staff.user, tenant).get("/api/v1/tenant/").status_code == 403
+    log = AuditLog.objects.filter(action="identity.member_updated").order_by("created_at").last()
+    assert log is not None and log.changes == {"is_active": [True, False]}
+
+    foreign = make_member(other_tenant, role=Role.STAFF)
+    assert owner_client.patch(f"{MEMBERS}{foreign.id}/", {"is_active": False}, format="json").status_code == 404
+
+
+def test_inactive_member_comes_back_through_a_new_invitation(owner_client, tenant, make_member):
+    former = make_member(tenant, role=Role.ADMIN, email="volta@example.com", is_active=False)
+    token = invite(owner_client, email="volta@example.com").json()["token"]
+    assert APIClient().post(public(token, "accept/"), {"password": "s3nha-forte!"}, format="json").status_code == 200
+    former.refresh_from_db()
+    assert former.is_active and former.role == Role.STAFF
+
+
+def test_members_show_their_linked_professional(owner_client, tenant, make_member):
+    staff = make_member(tenant, role=Role.STAFF)
+    Professional.objects.create(tenant=tenant, name="Carlos", membership=staff)
+    rows = {m["id"]: m for m in owner_client.get(MEMBERS).json()["results"]}
+    assert rows[str(staff.id)]["professional"]["name"] == "Carlos"

@@ -14,6 +14,8 @@ interface AuthContextValue {
   state: AuthState
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  /** Accepts an invitation link and logs in as that person; resolves to the tenant joined. */
+  acceptInvitation: (token: string, body: { full_name?: string; password: string }) => Promise<string>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -64,6 +66,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'authenticated', me })
   }, [])
 
+  const acceptInvitation = useCallback(
+    async (token: string, body: { full_name?: string; password: string }) => {
+      const { access, tenant_id } = await api<{ access: string; tenant_id: string }>(
+        `/auth/invitations/${encodeURIComponent(token)}/accept/`,
+        { method: 'POST', body, retryOnUnauthorized: false },
+      )
+      // Whoever was logged in on this browser before is replaced by the invited person.
+      queryClient.clear()
+      setAccessToken(access)
+      const me = await api<Me>('/me/')
+      setState({ status: 'authenticated', me })
+      return tenant_id
+    },
+    [queryClient],
+  )
+
   const logout = useCallback(async () => {
     try {
       await api('/auth/logout/', { method: 'POST', retryOnUnauthorized: false })
@@ -72,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [endSession])
 
-  return <AuthContext value={{ state, login, logout }}>{children}</AuthContext>
+  return <AuthContext value={{ state, login, logout, acceptInvitation }}>{children}</AuthContext>
 }
 
 export function useAuth() {

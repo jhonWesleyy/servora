@@ -4,17 +4,20 @@ from django.http import JsonResponse
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from identity.api import MemberViewSet, MeView
-from identity.auth import LoginView, LogoutView, RefreshView
+from identity.api import InvitationViewSet, MemberViewSet, MeView
+from identity.auth import AcceptInvitationView, InvitationView, LoginView, LogoutView, RefreshView
 from tenants.api import CurrentTenantView
 
 router = DefaultRouter()
 router.register("members", MemberViewSet, basename="member")
+router.register("invitations", InvitationViewSet, basename="invitation")
 
 api_v1 = [
     path("auth/login/", LoginView.as_view(), name="auth-login"),
     path("auth/refresh/", RefreshView.as_view(), name="auth-refresh"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
+    path("auth/invitations/<str:token>/", InvitationView.as_view(), name="auth-invitation"),
+    path("auth/invitations/<str:token>/accept/", AcceptInvitationView.as_view(), name="auth-invitation-accept"),
     path("me/", MeView.as_view(), name="me"),
     path("tenant/", CurrentTenantView.as_view(), name="current-tenant"),
     path("crm/", include("crm.urls")),

@@ -5,6 +5,7 @@ import { CompanyPage } from './CompanyPage'
 import { ProfessionalPage } from './ProfessionalPage'
 import { ProfessionalsPage } from './ProfessionalsPage'
 import { ServicesPage } from './ServicesPage'
+import { TeamPage } from './TeamPage'
 import { TimeOffPage } from './TimeOffPage'
 
 export { SettingsIndex, SettingsLayout } from './SettingsLayout'
@@ -30,6 +31,12 @@ export const ProfessionalRoute = () => (
 export const TimeOffRoute = () => (
   <RequirePermission permission="scheduling.manage">
     <TimeOffPage />
+  </RequirePermission>
+)
+
+export const TeamRoute = () => (
+  <RequirePermission permission="members.view">
+    <TeamPage />
   </RequirePermission>
 )
 

@@ -125,6 +125,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "auth_login": env.str("DJANGO_THROTTLE_LOGIN", default="10/min"),
         "auth_refresh": env.str("DJANGO_THROTTLE_REFRESH", default="30/min"),
+        "auth_invitation": env.str("DJANGO_THROTTLE_INVITATION", default="20/min"),
     },
 }
 
