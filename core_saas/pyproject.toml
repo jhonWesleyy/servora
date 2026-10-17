@@ -24,6 +24,8 @@ dev = [
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["tests.py", "test_*.py"]
+# Unordered pagination silently repeats or skips rows between pages.
+filterwarnings = ["error::django.core.paginator.UnorderedObjectListWarning"]
 
 [tool.ruff]
 line-length = 120

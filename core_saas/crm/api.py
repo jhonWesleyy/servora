@@ -116,6 +116,8 @@ class CustomerViewSet(
                     filter=Q(appointments__status__in=open_statuses, appointments__starts_at__gte=timezone.now()),
                 ),
             )
+            # Aggregation drops Meta.ordering; pages need a stable order (id breaks name ties).
+            .order_by("full_name", "id")
         )
         params = self.request.query_params
         if q := params.get("q"):

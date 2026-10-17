@@ -52,8 +52,8 @@ def test_list_is_scoped_and_searchable(client, tenant, other_tenant):
     Customer.objects.create(tenant=tenant, full_name="Bruno Lima")
     Customer.objects.create(tenant=other_tenant, full_name="Ana de Outra Empresa")
 
-    names = {c["full_name"] for c in client.get(URL).json()["results"]}
-    assert names == {"Ana Souza", "Bruno Lima"}
+    names = [c["full_name"] for c in client.get(URL).json()["results"]]
+    assert names == ["Ana Souza", "Bruno Lima"]
 
     by_phone = client.get(URL, {"q": "98765-4321"}).json()["results"]
     assert [c["full_name"] for c in by_phone] == ["Ana Souza"]
