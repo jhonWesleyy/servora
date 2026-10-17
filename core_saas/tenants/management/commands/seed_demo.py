@@ -1,6 +1,6 @@
-"""Create a demo barbershop for local development: `uv run python manage.py seed_demo`.
+"""Cria uma barbearia de demonstração para o desenvolvimento local: `uv run python manage.py seed_demo`.
 
-Idempotent: re-running resets the demo agenda for today and tomorrow.
+Idempotente: rodar de novo recria a agenda de demonstração de hoje e amanhã.
 """
 
 from datetime import datetime, time, timedelta
@@ -19,7 +19,7 @@ from tenants.models import Tenant
 
 DEMO_EMAIL = "demo@atendepro.local"
 DEMO_PASSWORD = "demo-atendepro"
-# Front-desk login with the `staff` role, to see what a non-admin can do.
+# Login da recepção com o papel `staff`, para ver o que quem não é administrador pode fazer.
 STAFF_EMAIL = "equipe@atendepro.local"
 
 
@@ -54,7 +54,7 @@ class Command(BaseCommand):
                 tenant=tenant, name=name, defaults={"duration_minutes": minutes, "price": Decimal(price)}
             )
 
-        # Different shifts on purpose, so the agenda shows each one's own working hours.
+        # Expedientes diferentes de propósito, para a agenda mostrar o de cada um.
         shifts = {
             "Carlos": [(time(9), time(12)), (time(13), time(19))],
             "Rafael": [(time(9), time(12)), (time(13), time(19))],
@@ -65,7 +65,7 @@ class Command(BaseCommand):
             pro, _ = Professional.objects.get_or_create(tenant=tenant, name=name)
             pro.services.set(services.values())
             WorkingHours.objects.filter(professional=pro).delete()
-            for weekday in range(6):  # Monday-Saturday
+            for weekday in range(6):  # segunda a sábado
                 for start, end in windows:
                     WorkingHours.objects.create(
                         tenant=tenant, professional=pro, weekday=weekday, start_time=start, end_time=end

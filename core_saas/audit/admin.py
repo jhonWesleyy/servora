@@ -5,7 +5,7 @@ from audit.models import AuditLog
 
 @admin.register(AuditLog)
 class AuditLogAdmin(admin.ModelAdmin):
-    """Read-only: audit entries are never edited or deleted by hand."""
+    """Somente leitura: registros de auditoria nunca são editados nem apagados à mão."""
 
     list_display = ["created_at", "action", "tenant", "actor", "target_type", "target_id"]
     list_filter = ["action"]

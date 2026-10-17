@@ -2,7 +2,7 @@ from audit.models import AuditLog
 
 
 def record(action, *, tenant=None, actor=None, target=None, changes=None, request=None):
-    """Write an audit entry. `action` is a dotted code, e.g. `membership.role_changed`."""
+    """Grava um registro de auditoria. `action` é um código com pontos, ex.: `identity.member_updated`."""
     if request is not None:
         actor = actor or (request.user if request.user.is_authenticated else None)
         tenant = tenant or getattr(request, "tenant", None)

@@ -31,6 +31,10 @@ import { NewAppointmentDialog, type NewAppointmentDefaults } from './NewAppointm
 import { useNowMinutes } from './useNowMinutes'
 import { WeekView, weekStartOf } from './WeekView'
 
+/**
+ * Tela principal da recepção: agenda do dia (grade ou lista no celular) ou da
+ * semana, com navegação por dia, atalhos de teclado e criação de horários.
+ */
 export function AgendaPage() {
   const { tenant, terms } = useCurrentTenant()
   const timeZone = tenant.timezone
@@ -42,7 +46,7 @@ export function AgendaPage() {
   const week = params.get('visao') === 'semana'
   const weekStart = weekStartOf(day)
   const weekEnd = shiftDay(weekStart, 6)
-  // `dia` anchors both views; the week view shows the week containing it.
+  // `dia` ancora as duas visões; a semanal mostra a semana que contém esse dia.
   const show = (next: string, asWeek = week) =>
     setParams({ ...(next !== today && { dia: next }), ...(asWeek && { visao: 'semana' }) })
   const goTo = (next: string) => show(next)
@@ -61,8 +65,8 @@ export function AgendaPage() {
   const toast = useToast()
   const restore = useCreateAppointment()
 
-  // "Desfazer" after a cancel books the same slot again (a cancelled appointment
-  // can't be reopened, so the history keeps the cancel and the new booking).
+  // "Desfazer" depois de cancelar agenda de novo o mesmo horário (um cancelado não
+  // pode ser reaberto, então o histórico guarda o cancelamento e o novo agendamento).
   const handleCancelled = (appointment: Appointment) => {
     toast({
       message: `${terms.appointment} de ${appointment.customer_name} cancelado.`,
@@ -89,7 +93,7 @@ export function AgendaPage() {
     })
   }
 
-  // Cancelled appointments free their slot, so they leave the grid and are listed below it.
+  // Cancelados liberam o horário: saem da grade e são listados abaixo dela.
   const { active, cancelled } = useMemo(() => {
     const all = appointments.data ?? []
     return {
@@ -115,7 +119,7 @@ export function AgendaPage() {
   const now = useNowMinutes(timeZone, when === 'today')
   const wide = useMediaQuery('(min-width: 768px)')
 
-  // Keyboard shortcuts for all-day use: N new, ←/→ previous/next day, H today.
+  // Atalhos para o uso o dia inteiro: N novo, ←/→ dia (ou semana) anterior/seguinte, H hoje, D/S visão.
   const dialogOpen = !!newDefaults || !!selected
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -277,7 +281,7 @@ export function AgendaPage() {
           />
         ) : (
           <AgendaGrid
-            // One instance per day, so it opens scrolled to the right place (see AgendaGrid).
+            // Uma instância por dia, para abrir rolada no lugar certo (ver AgendaGrid).
             key={day}
             day={day}
             professionals={professionals.data}
@@ -317,7 +321,7 @@ export function AgendaPage() {
 
       {newDefaults && services.data && professionals.data && (
         <NewAppointmentDialog
-          // A fresh instance per opening: state starts from where the user clicked.
+          // Uma instância nova a cada abertura: o estado começa de onde o usuário clicou.
           key={JSON.stringify(newDefaults)}
           open
           onOpenChange={(open) => !open && setNewDefaults(null)}

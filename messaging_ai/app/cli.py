@@ -1,4 +1,4 @@
-"""Operational commands.
+"""Comandos operacionais.
 
 uv run python -m app.cli create-channel-account --tenant-id <uuid> --name "Recepção"
 """

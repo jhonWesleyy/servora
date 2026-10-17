@@ -1,4 +1,4 @@
-"""Shared structure for priced documents with line items (quotes, work orders)."""
+"""Estrutura comum dos documentos com itens e preços (orçamentos e ordens de serviço)."""
 
 from decimal import Decimal
 
@@ -12,10 +12,10 @@ CENTS = Decimal("0.01")
 
 
 class PricedDocument(TenantScopedModel):
-    """`number` is sequential per tenant (see `tenants.sequences.next_number`).
+    """`number` é sequencial por empresa (ver `tenants.sequences.next_number`).
 
-    `subtotal` and `total` are stored for listing/reporting and always
-    recomputed from the items by `recalculate()`; clients never set them.
+    `subtotal` e `total` ficam gravados para listagens e relatórios e são sempre
+    recalculados a partir dos itens por `recalculate()`; o cliente nunca os define.
     """
 
     number = models.PositiveIntegerField(editable=False)
@@ -35,7 +35,7 @@ class PricedDocument(TenantScopedModel):
 
 
 class LineItem(TenantScopedModel):
-    """A priced line. `service` is optional: free-text items (parts, extras) are allowed."""
+    """Uma linha com preço. `service` é opcional: itens avulsos (peças, extras) são permitidos."""
 
     service = models.ForeignKey("scheduling.Service", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     description = models.CharField(max_length=200)
@@ -56,7 +56,7 @@ class LineItem(TenantScopedModel):
 
 
 def document_constraints(prefix):
-    """Constraints every concrete `PricedDocument` should declare."""
+    """Restrições que todo `PricedDocument` concreto deve declarar."""
     return [
         models.UniqueConstraint(fields=["tenant", "number"], name=f"unique_{prefix}_number_per_tenant"),
         models.CheckConstraint(condition=Q(discount__gte=0), name=f"{prefix}_discount_not_negative"),

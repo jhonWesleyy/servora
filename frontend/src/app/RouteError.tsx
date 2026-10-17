@@ -2,10 +2,10 @@ import { isRouteErrorResponse, useRouteError } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 
-/** Shown instead of a blank page when a screen fails to load or render. */
+/** Mostrada no lugar de uma página em branco quando uma tela falha ao carregar ou renderizar. */
 export function RouteError() {
   const error = useRouteError()
-  // After a deploy, an open tab may ask for a code chunk that no longer exists.
+  // Depois de uma publicação, uma aba aberta pode pedir um pacote de código que não existe mais.
   const outdated = error instanceof TypeError && /dynamically imported module|Failed to fetch/i.test(error.message)
   const notFound = isRouteErrorResponse(error) && error.status === 404
 

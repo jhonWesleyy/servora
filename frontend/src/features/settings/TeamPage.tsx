@@ -7,8 +7,8 @@ import { Field } from '@/components/ui/field'
 import { ErrorMessage } from '@/components/ui/feedback'
 import { Input, Select } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
-import { ROLE_LABELS } from '@/features/tenants/SelectTenantPage'
-import { ApiError } from '@/lib/api'
+import { ROLE_HINTS, ROLE_LABELS } from '@/lib/roles'
+import { describeError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { formatDateShort } from '@/lib/datetime'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
@@ -27,15 +27,9 @@ import {
 } from './api'
 import { ListSkeleton } from './SettingsList'
 
-const ROLE_HINTS: Record<Role, string> = {
-  owner: 'Tudo, inclusive dar e tirar acesso de outros proprietários.',
-  admin: 'Agenda, clientes, configurações e a equipe (menos proprietários).',
-  staff: 'Agenda, clientes, orçamentos e ordens de serviço. Não altera configurações.',
-}
 
-const failure = (exception: unknown) =>
-  exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.'
 
+/** Equipe: quem acessa a empresa, papéis, desativação e convites por link (ADR 0004). */
 export function TeamPage() {
   const { can } = useTenant()
   const manage = can('members.manage')
@@ -128,7 +122,7 @@ function MemberRow({ member, manage }: { member: Member; manage: boolean }) {
   const save = useSaveMember()
   const name = member.full_name || member.email
   const isMe = member.email === state.me?.email
-  // Same rules the API enforces: nobody edits their own access; owners are managed by owners.
+  // Mesmas regras da API: ninguém altera o próprio acesso; proprietários só são geridos por proprietários.
   const editable = manage && !isMe && (member.role !== 'owner' || membership.role === 'owner')
 
   const update = async (body: { role?: Role; is_active?: boolean }, message: string) => {
@@ -136,7 +130,7 @@ function MemberRow({ member, manage }: { member: Member; manage: boolean }) {
       await save.mutateAsync({ id: member.id, ...body })
       toast({ message })
     } catch (exception) {
-      toast({ tone: 'error', message: failure(exception) })
+      toast({ tone: 'error', message: describeError(exception) })
     }
   }
 
@@ -234,7 +228,7 @@ function InvitationRow({
             disabled={resend.isPending}
             onClick={() =>
               resend.mutateAsync(invitation.id).then(onNewLink, (exception: unknown) =>
-                toast({ tone: 'error', message: failure(exception) }),
+                toast({ tone: 'error', message: describeError(exception) }),
               )
             }
           >
@@ -247,7 +241,7 @@ function InvitationRow({
             onClick={() =>
               revoke.mutateAsync(invitation.id).then(
                 () => toast({ message: `Convite de ${invitation.email} cancelado. O link não funciona mais.` }),
-                (exception: unknown) => toast({ tone: 'error', message: failure(exception) }),
+                (exception: unknown) => toast({ tone: 'error', message: describeError(exception) }),
               )
             }
           >
@@ -273,7 +267,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
     try {
       onCreated(await create.mutateAsync({ email: email.trim(), role }))
     } catch (exception) {
-      setError(failure(exception))
+      setError(describeError(exception))
     }
   }
 
@@ -315,7 +309,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   )
 }
 
-/** The link exists only now (the API keeps just a hash), so this is the moment to copy or share it. */
+/** O link só existe agora (a API guarda apenas um hash): é o momento de copiar ou compartilhar. */
 function LinkDialog({ invitation, onClose }: { invitation: CreatedInvitation; onClose: () => void }) {
   const { tenant } = useCurrentTenant()
   const [copied, setCopied] = useState(false)
@@ -327,7 +321,7 @@ function LinkDialog({ invitation, onClose }: { invitation: CreatedInvitation; on
       await navigator.clipboard.writeText(url)
       setCopied(true)
     } catch {
-      // Clipboard blocked (permissions, insecure origin): the field below is selectable.
+      // Área de transferência bloqueada (permissão, origem sem HTTPS): o campo acima pode ser selecionado.
     }
   }
 
@@ -345,16 +339,17 @@ function LinkDialog({ invitation, onClose }: { invitation: CreatedInvitation; on
             {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
             {copied ? 'Link copiado' : 'Copiar link'}
           </Button>
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(message)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-rule-strong bg-surface px-3.5 text-sm font-medium hover:bg-paper [&_svg]:size-4"
-          >
-            <MessageCircle aria-hidden />
-            Enviar pelo WhatsApp
-            <span className="sr-only">(abre em nova aba)</span>
-          </a>
+          <Button asChild variant="secondary">
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MessageCircle aria-hidden />
+              Enviar pelo WhatsApp
+              <span className="sr-only">(abre em nova aba)</span>
+            </a>
+          </Button>
         </div>
         <div className="flex justify-end border-t border-rule pt-4">
           <Button variant="secondary" onClick={onClose}>

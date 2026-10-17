@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
-import { ErrorMessage } from '@/components/ui/feedback'
+import { EmptyState, ErrorMessage } from '@/components/ui/feedback'
 import { Input, Textarea } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
@@ -17,6 +17,7 @@ import { cn, formatMoney } from '@/lib/utils'
 import { useAllServices, useSaveService } from './api'
 import { ListSkeleton, SettingsList, SettingsListItem } from './SettingsList'
 
+/** Catálogo de serviços: nome, duração e preço. Serviços são desativados, nunca apagados. */
 export function ServicesPage() {
   const services = useAllServices()
   const [showInactive, setShowInactive] = useState(false)
@@ -47,9 +48,9 @@ export function ServicesPage() {
         ) : services.isError ? (
           <ErrorMessage>Não foi possível carregar os serviços. Recarregue a página.</ErrorMessage>
         ) : visible.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-8 text-center text-sm text-graphite">
+          <EmptyState>
             Nenhum serviço cadastrado. Crie o primeiro para começar a agendar.
-          </p>
+          </EmptyState>
         ) : (
           <SettingsList>
             {visible.map((service) => (

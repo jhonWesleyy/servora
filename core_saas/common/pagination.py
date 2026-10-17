@@ -2,7 +2,7 @@ from rest_framework.pagination import PageNumberPagination
 
 
 class Pagination(PageNumberPagination):
-    """Default page of 50; clients may ask for up to 500 (e.g. a whole day of agenda)."""
+    """Página padrão de 50; o cliente pode pedir até 500 (ex.: um dia inteiro de agenda)."""
 
     page_size = 50
     page_size_query_param = "page_size"

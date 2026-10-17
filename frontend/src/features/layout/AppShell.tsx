@@ -3,11 +3,15 @@ import { CalendarDays, Check, ChevronsUpDown, ClipboardList, FileText, LogOut, S
 import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 
-import { ROLE_LABELS } from '@/features/tenants/SelectTenantPage'
+import { ROLE_LABELS } from '@/lib/roles'
 import { useAuth } from '@/lib/auth'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 
+/**
+ * Moldura das telas logadas: barra lateral (empresa, menu, usuário) e o conteúdo.
+ * Cada item do menu só aparece para quem tem a permissão correspondente.
+ */
 export function AppShell() {
   const { can } = useTenant()
   const { terms } = useCurrentTenant()
@@ -71,6 +75,7 @@ function NavItem({ to, icon, label }: { to: string; icon: ReactNode; label: stri
   )
 }
 
+/** Nome da empresa e papel; vira um seletor quando a pessoa tem acesso a mais de uma. */
 function TenantSwitcher() {
   const { membership, tenant } = useCurrentTenant()
   const { memberships, select } = useTenant()

@@ -32,7 +32,7 @@ class Service(TenantScopedModel):
 
 
 class Professional(TenantScopedModel):
-    """Someone who performs services. May or may not have a login (`membership`)."""
+    """Quem realiza os serviços. Pode ou não ter login (`membership`)."""
 
     name = models.CharField(max_length=150)
     membership = models.OneToOneField(
@@ -59,7 +59,7 @@ class Weekday(models.IntegerChoices):
 
 
 class WorkingHours(TenantScopedModel):
-    """A weekly availability window, in the tenant's timezone. Several per day are allowed (e.g. lunch break)."""
+    """Janela semanal de atendimento, no fuso da empresa. Pode haver várias por dia (ex.: pausa para almoço)."""
 
     professional = models.ForeignKey(Professional, on_delete=models.CASCADE, related_name="working_hours")
     weekday = models.PositiveSmallIntegerField(choices=Weekday.choices)
@@ -77,7 +77,7 @@ class WorkingHours(TenantScopedModel):
 
 
 class TimeOff(TenantScopedModel):
-    """A block where the professional is unavailable (vacation, appointment outside, etc.)."""
+    """Período em que o profissional não atende (férias, consulta, compromisso)."""
 
     professional = models.ForeignKey(Professional, on_delete=models.CASCADE, related_name="time_off")
     starts_at = models.DateTimeField()
@@ -102,7 +102,7 @@ class AppointmentStatus(models.TextChoices):
     NO_SHOW = "no_show", "Não compareceu"
 
 
-# Statuses that free the professional's time.
+# Situações que liberam o horário do profissional.
 RELEASED_STATUSES = [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW]
 
 ALLOWED_TRANSITIONS = {
@@ -121,10 +121,10 @@ class Appointment(TenantScopedModel):
     professional = models.ForeignKey(Professional, on_delete=models.PROTECT, related_name="appointments")
     service = models.ForeignKey(Service, on_delete=models.PROTECT, related_name="appointments")
     starts_at = models.DateTimeField()
-    # Always starts_at + service duration; set by the booking service, never by clients.
+    # Sempre starts_at + duração do serviço; definido pelo serviço de agenda, nunca pelo cliente.
     ends_at = models.DateTimeField()
     status = models.CharField(max_length=10, choices=AppointmentStatus.choices, default=AppointmentStatus.SCHEDULED)
-    # Price at booking time, so later catalog changes don't rewrite history.
+    # Preço no momento do agendamento, para mudanças no catálogo não reescreverem o histórico.
     price = models.DecimalField(max_digits=10, decimal_places=2)
     notes = models.TextField(blank=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)
@@ -136,7 +136,7 @@ class Appointment(TenantScopedModel):
         indexes = [models.Index(fields=["tenant", "starts_at"])]
         constraints = [
             models.CheckConstraint(condition=Q(starts_at__lt=F("ends_at")), name="appointment_start_before_end"),
-            # Race-proof guard against double booking a professional.
+            # Proteção no banco contra dois horários simultâneos do mesmo profissional (inclusive em corrida).
             ExclusionConstraint(
                 name="appointment_no_overlap_per_professional",
                 expressions=[

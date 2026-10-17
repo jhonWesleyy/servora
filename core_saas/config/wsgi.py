@@ -1,10 +1,6 @@
-"""
-WSGI config for config project.
+"""Ponto de entrada WSGI do Core (variável ``application``).
 
-It exposes the WSGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/5.2/howto/deployment/wsgi/
+Documentação: https://docs.djangoproject.com/en/5.2/howto/deployment/wsgi/
 """
 
 import os

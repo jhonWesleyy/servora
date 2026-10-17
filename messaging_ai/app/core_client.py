@@ -1,7 +1,7 @@
-"""Client for the Django Core SaaS internal API (`/internal/v1/`).
+"""Cliente da API interna do Django Core SaaS (`/internal/v1/`).
 
-This service never touches the Core's tables: customers, agenda, etc. are
-read and changed only through these calls.
+Este serviço nunca toca nas tabelas do Core: clientes, agenda etc. só são lidos
+e alterados por estas chamadas.
 """
 
 import uuid
@@ -13,7 +13,7 @@ from fastapi import Depends, Request
 
 
 class CoreError(Exception):
-    """The Core could not be reached or refused the call. Callers must degrade gracefully."""
+    """O Core não respondeu ou recusou a chamada. Quem chama deve seguir funcionando sem ele."""
 
 
 @dataclass(frozen=True)
@@ -29,7 +29,7 @@ class CoreClient:
     async def resolve_customer(
         self, *, tenant_id: uuid.UUID, phone: str, name: str | None, channel: str
     ) -> ResolvedCustomer:
-        """Find the tenant's customer by phone, creating a lead if there is none."""
+        """Encontra o cliente da empresa pelo telefone, criando um lead se não houver."""
         body = {"tenant_id": str(tenant_id), "phone": phone, "name": name or "", "channel": channel}
         try:
             response = await self._http.post("/internal/v1/customers/resolve/", json=body)

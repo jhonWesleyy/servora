@@ -36,7 +36,7 @@ class CustomerSerializer(serializers.ModelSerializer):
     phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
     tags = TenantPrimaryKeyRelatedField(queryset=Tag.objects.all(), many=True, required=False)
     consents = ConsentSerializer(many=True, read_only=True)
-    # Annotated by CustomerViewSet; absent (null) on create/update responses.
+    # Anotados pelo CustomerViewSet; ausentes (null) nas respostas de criação/edição.
     last_visit_at = serializers.SerializerMethodField()
     next_appointment_at = serializers.SerializerMethodField()
 
@@ -96,15 +96,15 @@ class CustomerViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """No delete: customers are referenced by appointments. Set status `inactive`
-    instead (LGPD anonymization will be a dedicated flow)."""
+    """Sem exclusão: clientes são referenciados por horários. Use a situação `inactive`
+    (a anonimização da LGPD será um fluxo próprio)."""
 
     queryset = Customer.objects.prefetch_related("tags", "consents")
     serializer_class = CustomerSerializer
     tenant_permissions = {"read": "crm.view", "write": "crm.manage"}
 
     def get_queryset(self):
-        # Status strings instead of importing scheduling (which already depends on crm).
+        # Situações como texto para não importar scheduling (que já depende de crm).
         open_statuses = ["scheduled", "confirmed"]
         queryset = (
             super()
@@ -116,7 +116,7 @@ class CustomerViewSet(
                     filter=Q(appointments__status__in=open_statuses, appointments__starts_at__gte=timezone.now()),
                 ),
             )
-            # Aggregation drops Meta.ordering; pages need a stable order (id breaks name ties).
+            # A agregação descarta o Meta.ordering; a paginação precisa de ordem estável (o id desempata nomes iguais).
             .order_by("full_name", "id")
         )
         params = self.request.query_params
@@ -134,7 +134,7 @@ class CustomerViewSet(
 
     @action(detail=True, methods=["post"], url_path="consents")
     def set_consent(self, request, pk=None):
-        """Grant or revoke consent for one channel: `{"channel", "granted", "source"}`."""
+        """Concede ou revoga o consentimento de um canal: `{"channel", "granted", "source"}`."""
         customer = self.get_object()
         serializer = ConsentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

@@ -8,9 +8,9 @@ from common.models import TenantScopedModel
 
 
 def normalize_phone(value):
-    """Store phones as digits with country code, so Messaging can match WhatsApp numbers.
+    """Guarda telefones só com dígitos e código do país, para o Messaging casar números do WhatsApp.
 
-    Brazilian numbers typed without country code (10-11 digits) get `55`.
+    Números brasileiros digitados sem código do país (10 ou 11 dígitos) ganham `55`.
     """
     digits = re.sub(r"\D", "", value or "")
     if not digits:
@@ -50,7 +50,7 @@ class CustomerSource(models.TextChoices):
 
 
 class Customer(TenantScopedModel):
-    """A lead or customer of the tenant. Leads are customers with status `lead`."""
+    """Lead ou cliente da empresa. Leads são clientes com situação `lead`."""
 
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=15, blank=True)
@@ -81,10 +81,10 @@ class Channel(models.TextChoices):
 
 
 class CommunicationConsent(TenantScopedModel):
-    """Current LGPD consent of a customer for one channel.
+    """Consentimento atual (LGPD) de um cliente para um canal.
 
-    No row means no consent. The history of changes lives in the audit log
-    (`crm.consent_changed`).
+    Sem registro significa sem consentimento. O histórico de mudanças fica no
+    registro de auditoria (`crm.consent_changed`).
     """
 
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="consents")

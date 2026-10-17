@@ -17,6 +17,7 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>
 
+/** Login por e-mail e senha; explica quando a pessoa voltou aqui porque a sessão expirou. */
 export function LoginPage() {
   const { login, state } = useAuth()
   const expired = state.status === 'anonymous' && state.reason === 'expired'

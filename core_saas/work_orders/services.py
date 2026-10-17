@@ -18,7 +18,7 @@ def log_status(work_order, from_status, to_status, *, actor=None, note=""):
 
 
 def create_from_quote(quote, *, actor=None):
-    """Open a work order with a copy of the approved quote's customer, items and discount."""
+    """Abre uma OS copiando cliente, itens e desconto do orçamento aprovado."""
     with transaction.atomic():
         work_order = WorkOrder(
             tenant=quote.tenant,

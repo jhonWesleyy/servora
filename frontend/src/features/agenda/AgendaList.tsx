@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { ChoiceChips } from '@/components/ui/chips'
+import { EmptyState } from '@/components/ui/feedback'
 import { formatTime, minutesOfDay } from '@/lib/datetime'
 import type { Appointment, Professional } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -10,13 +12,13 @@ interface Props {
   professionals: Professional[]
   appointments: Appointment[]
   timeZone: string
-  /** Minute of the day before which appointments are over (null when the day is ahead). */
+  /** Minuto do dia antes do qual os horários já passaram (null quando o dia é futuro). */
   pastUntil: number | null
   emptyMessage: string
   onSelectAppointment: (appointment: Appointment) => void
 }
 
-/** Phone layout: the day as a time-ordered list, filterable by professional. */
+/** Versão para celular: o dia como lista em ordem de horário, com filtro por profissional. */
 export function AgendaList({ professionals, appointments, timeZone, pastUntil, emptyMessage, onSelectAppointment }: Props) {
   const [professionalId, setProfessionalId] = useState<string>('')
   const visible = appointments
@@ -26,31 +28,17 @@ export function AgendaList({ professionals, appointments, timeZone, pastUntil, e
   return (
     <div className="grid gap-3">
       {professionals.length > 1 && (
-        <fieldset className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
-          <legend className="sr-only">Filtrar por profissional</legend>
-          {[{ id: '', name: 'Todos' }, ...professionals].map((p) => (
-            <button
-              key={p.id || 'all'}
-              type="button"
-              aria-pressed={professionalId === p.id}
-              onClick={() => setProfessionalId(p.id)}
-              className={cn(
-                'h-8 shrink-0 rounded-full border px-3 text-sm',
-                professionalId === p.id
-                  ? 'border-brand bg-brand text-on-brand'
-                  : 'border-rule-strong bg-surface text-ink hover:border-brand-fg',
-              )}
-            >
-              {p.name}
-            </button>
-          ))}
-        </fieldset>
+        <ChoiceChips
+          legend="Filtrar por profissional"
+          tone="brand"
+          options={[{ value: '', label: 'Todos' }, ...professionals.map((p) => ({ value: p.id, label: p.name }))]}
+          value={professionalId}
+          onChange={setProfessionalId}
+        />
       )}
 
       {visible.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-8 text-center text-sm text-graphite">
-          {emptyMessage}
-        </p>
+        <EmptyState>{emptyMessage}</EmptyState>
       ) : (
         <ul className="divide-y divide-rule overflow-hidden rounded-lg border border-rule bg-surface">
           {visible.map((appointment) => {

@@ -1,7 +1,7 @@
-"""Ingestion of authenticated webhook events.
+"""Processamento dos eventos de webhook autenticados.
 
-Runs inline in the request for now; in phase 2 the router will only store
-the event and a Redis worker will call `ingest_events`.
+Por enquanto roda dentro da requisição; na fase 2 o roteador só vai guardar o
+evento, e um worker com Redis vai chamar `ingest_events`.
 """
 
 import logging
@@ -37,7 +37,7 @@ async def ingest_events(
 ) -> IngestResult:
     result = IngestResult()
     for event in events:
-        # Idempotency: providers retry, so the same event may arrive many times.
+        # Idempotência: os provedores reenviam, então o mesmo evento pode chegar várias vezes.
         event_id = await session.scalar(
             insert(WebhookEvent)
             .values(
@@ -66,7 +66,7 @@ async def ingest_events(
                 result.failed += 1
 
         webhook_event = await session.get(WebhookEvent, event_id)
-        assert webhook_event is not None  # inserted just above, same transaction
+        assert webhook_event is not None  # inserido logo acima, na mesma transação
         webhook_event.status = status
         webhook_event.error = error
         webhook_event.processed_at = datetime.now(UTC)
@@ -82,7 +82,7 @@ async def _ingest_message(
     adapter: ChannelAdapter,
     message: InboundMessage,
 ) -> None:
-    # Upsert, so two first messages from the same contact arriving at once don't collide.
+    # Upsert, para duas primeiras mensagens do mesmo contato chegando juntas não colidirem.
     await session.execute(
         insert(Conversation)
         .values(
@@ -99,7 +99,7 @@ async def _ingest_message(
             Conversation.contact_external_id == message.contact_external_id,
         )
     )
-    assert conversation is not None  # the upsert above guarantees the row
+    assert conversation is not None  # o upsert acima garante a linha
     if conversation.status == ConversationStatus.CLOSED:
         conversation.status = ConversationStatus.OPEN
 
@@ -113,8 +113,8 @@ async def _ingest_message(
             )
             conversation.customer_id = resolved.customer_id
         except CoreError:
-            # The message must not be lost because the Core is down; the next
-            # message from this contact retries the link.
+            # A mensagem não pode se perder porque o Core caiu; a próxima
+            # mensagem deste contato tenta o vínculo de novo.
             logger.warning("Core unavailable; conversation %s left without customer", conversation.id)
 
     if conversation.last_message_at is None or message.sent_at > conversation.last_message_at:
@@ -134,4 +134,4 @@ async def _ingest_message(
         )
         .on_conflict_do_nothing(index_elements=["conversation_id", "direction", "external_id"])
     )
-    # Next steps (phase 2/3): automations, AI policy pipeline, human handoff.
+    # Próximos passos (fases 2 e 3): automações, política de IA e transferência para humano.

@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Neutral, cool "paper and ink" base so the product fits any niche;
- * `--color-brand` is replaced at runtime by the tenant's accent (see lib/brand.ts).
+ * Tokens de design. Base neutra e fria ("papel e tinta") para servir a qualquer segmento;
+ * `--color-brand` é trocada em tempo de execução pela cor da empresa (ver lib/brand.ts).
  */
 @theme {
   --color-paper: #f6f7f9;
@@ -15,7 +15,7 @@
 
   --color-brand: #2e5c8a;
   --color-on-brand: #ffffff;
-  /* Brand used as text/icon color; lifted in dark mode so it stays readable. */
+  /* Cor da marca usada em texto e ícones; mais clara no modo escuro para continuar legível. */
   --color-brand-fg: var(--color-brand);
   --color-brand-soft: color-mix(in oklab, var(--color-brand) 10%, var(--color-surface));
 
@@ -36,8 +36,8 @@
   }
 
   /*
-   * Dark theme: its own slate palette (not an inversion), following the OS setting.
-   * Same token names, so components need no dark: variants.
+   * Tema escuro: paleta própria (não é inversão), segue a preferência do sistema.
+   * Mesmos nomes de token, então os componentes não precisam de variantes dark:.
    */
   @media (prefers-color-scheme: dark) {
     :root {
@@ -67,7 +67,7 @@
     font-family: var(--font-sans);
   }
 
-  /* One visible, consistent focus treatment for keyboard users. */
+  /* Um único destaque de foco, visível e consistente, para quem navega pelo teclado. */
   :focus-visible {
     outline: 2px solid var(--color-brand-fg);
     outline-offset: 2px;
@@ -83,7 +83,7 @@
   }
 }
 
-/* Diagonal hatching for time that can't be booked (outside working hours, time off). */
+/* Hachura diagonal para tempo que não pode ser agendado (fora do expediente, bloqueios). */
 @utility hatch {
   background-image: repeating-linear-gradient(
     -45deg,

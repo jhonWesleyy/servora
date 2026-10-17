@@ -1,4 +1,4 @@
-/** Placeholder with the agenda's shape, so the page doesn't jump when data arrives. */
+/** Esqueleto com o formato da agenda, para a página não pular quando os dados chegam. */
 export function AgendaSkeleton() {
   return (
     <div aria-hidden className="animate-pulse overflow-hidden rounded-lg border border-rule bg-surface">

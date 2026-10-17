@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import type { ConsentChannel, CustomerSource, CustomerStatus } from '@/lib/types'
 
-// Same labels as crm.models choices.
+// Mesmos rótulos das opções em crm.models.
 export const STATUS_LABELS: Record<CustomerStatus, string> = {
   active: 'Cliente',
   lead: 'Lead',
@@ -31,7 +31,7 @@ export const CHANNEL_LABELS: Record<ConsentChannel, string> = {
   instagram: 'Instagram',
 }
 
-/** Fields typed by the front desk; the API normalizes the phone and has the final word. */
+/** Campos digitados pela recepção; a API normaliza o telefone e tem a palavra final. */
 export const customerSchema = z.object({
   full_name: z.string().trim().min(2, 'Informe o nome.').max(150),
   phone: z

@@ -1,6 +1,6 @@
 import type { QuoteStatus, WorkOrderStatus } from '@/lib/types'
 
-// Same labels as quotes.models.QuoteStatus / work_orders.models.WorkOrderStatus.
+// Mesmos rótulos de quotes.models.QuoteStatus e work_orders.models.WorkOrderStatus.
 export const QUOTE_STATUS: Record<QuoteStatus, { label: string; pill: string }> = {
   draft: { label: 'Rascunho', pill: 'bg-ink/5 text-graphite' },
   sent: { label: 'Enviado', pill: 'bg-brand-soft text-brand-fg' },

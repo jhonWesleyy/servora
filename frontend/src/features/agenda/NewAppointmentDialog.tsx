@@ -15,7 +15,8 @@ import type { Appointment, Customer, Professional, Service, Slot } from '@/lib/t
 import { formatPhone } from '@/lib/phone'
 import { capitalize, formatMoney } from '@/lib/utils'
 
-import { useAvailability, useCreateAppointment, useCreateCustomer, useNextSlot } from './api'
+import { useAvailability, useCreateAppointment, useNextSlot } from './api'
+import { useSaveCustomer } from '@/features/customers/api'
 import { CustomerSearch } from '@/features/customers/CustomerSearch'
 
 import { SlotPicker } from './SlotPicker'
@@ -25,7 +26,7 @@ export interface NewAppointmentDefaults {
   professionalId?: string
   minutes?: number
   serviceId?: string
-  /** Opened from a customer's page: the customer is already chosen. */
+  /** Aberto pela ficha do cliente: o cliente já vem escolhido. */
   customer?: Customer
 }
 
@@ -47,11 +48,15 @@ const newCustomerSchema = z.object({
 })
 type NewCustomer = z.infer<typeof newCustomerSchema>
 
+/**
+ * Novo horário: serviço, profissional, dia, horário livre (vindo da API) e
+ * cliente (busca ou cadastro rápido). Se o dia estiver cheio, sugere o próximo livre.
+ */
 export function NewAppointmentDialog({ open, onOpenChange, defaults, services, professionals, onCreated }: Props) {
   const { tenant, terms } = useCurrentTenant()
   const timeZone = tenant.timezone
 
-  // The parent remounts this dialog per opening (`key`), so state starts from `defaults`.
+  // A página remonta esta janela a cada abertura (`key`), então o estado parte de `defaults`.
   const [serviceId, setServiceId] = useState(() => {
     if (defaults.serviceId) return defaults.serviceId
     const professional = professionals.find((p) => p.id === defaults.professionalId)
@@ -60,7 +65,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
   const [chosenProfessionalId, setProfessionalId] = useState(defaults.professionalId ?? '')
   const [day, setDay] = useState(defaults.day)
   const [chosenSlot, setSlot] = useState<Slot | null>(null)
-  // The clicked grid time stays preselected until the user picks something else.
+  // O horário clicado na grade fica pré-selecionado até o usuário escolher outro.
   const [usePrefilledTime, setUsePrefilledTime] = useState(defaults.minutes !== undefined)
   const [customer, setCustomer] = useState<Customer | null>(defaults.customer ?? null)
   const [creatingCustomer, setCreatingCustomer] = useState(false)
@@ -72,12 +77,12 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
     () => (serviceId ? professionals.filter((p) => p.services.includes(serviceId)) : professionals),
     [professionals, serviceId],
   )
-  // A professional who doesn't offer the chosen service falls back to "anyone".
+  // Um profissional que não faz o serviço escolhido volta para "qualquer um".
   const professionalId = availableProfessionals.some((p) => p.id === chosenProfessionalId) ? chosenProfessionalId : ''
 
   const availability = useAvailability(serviceId, day, professionalId)
   const slots = useMemo(() => availability.data ?? [], [availability.data])
-  // Only asked when the chosen day is full: the first free time after it.
+  // Só consultado quando o dia escolhido está cheio: o primeiro horário livre depois dele.
   const nextSlot = useNextSlot(serviceId, shiftDay(day, 1), professionalId, availability.isSuccess && slots.length === 0)
 
   const prefilledSlot = usePrefilledTime
@@ -94,12 +99,12 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
   }
 
   const customerForm = useForm<NewCustomer>({ resolver: zodResolver(newCustomerSchema), defaultValues: { full_name: '', phone: '' } })
-  const createCustomer = useCreateCustomer()
+  const createCustomer = useSaveCustomer()
   const createAppointment = useCreateAppointment()
   const submitting = createCustomer.isPending || createAppointment.isPending
   const service = services.find((s) => s.id === serviceId)
 
-  // Running summary of what has been chosen so far, so the footer is never empty.
+  // Resumo do que já foi escolhido, para o rodapé nunca ficar vazio.
   const summaryProfessional = professionals.find((p) => p.id === (slot?.professional ?? professionalId))?.name
   const summary = service
     ? [

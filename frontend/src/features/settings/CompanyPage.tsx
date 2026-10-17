@@ -5,14 +5,14 @@ import { Field } from '@/components/ui/field'
 import { ErrorMessage } from '@/components/ui/feedback'
 import { Input, Select } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
-import { ApiError } from '@/lib/api'
+import { describeError } from '@/lib/api'
 import { applyBrand, readableTextOn } from '@/lib/brand'
 import { useCurrentTenant } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 
 import { useSaveTenant } from './api'
 
-// Brazilian zones first; the current value is always offered even if not listed.
+// Fusos do Brasil; o valor atual sempre aparece, mesmo se não estiver na lista.
 const TIMEZONES = [
   ['America/Sao_Paulo', 'Brasília (SP, RJ, MG, Sul, Nordeste, GO, DF)'],
   ['America/Manaus', 'Amazonas (Manaus)'],
@@ -24,7 +24,7 @@ const TIMEZONES = [
   ['America/Noronha', 'Fernando de Noronha'],
 ] as const
 
-// Distinct, readable with white text, none of them a "default AI" accent.
+// Cores distintas entre si e legíveis com texto branco.
 const SWATCHES = ['#2E5C8A', '#1E7A6A', '#6B4FA0', '#B04A5A', '#A8650A', '#3D5A3A', '#1B2430']
 const HEX = /^#[0-9a-f]{6}$/i
 
@@ -39,6 +39,7 @@ const NICHE_LABELS: Record<string, string> = {
   other: 'Outro',
 }
 
+/** Dados da empresa: nome, fuso horário da agenda e cor de destaque (com prévia ao vivo). */
 export function CompanyPage() {
   const { tenant } = useCurrentTenant()
   const save = useSaveTenant()
@@ -50,10 +51,10 @@ export function CompanyPage() {
   const [accent, setAccent] = useState(savedAccent)
   const [error, setError] = useState<string | null>(null)
 
-  // Leaving without saving puts the saved accent back (the preview below changes the live page).
+  // Sair sem salvar devolve a cor salva (a prévia abaixo muda a página de verdade).
   useEffect(() => () => applyBrand(savedAccent), [savedAccent])
 
-  // Live preview of the accent.
+  // Prévia ao vivo da cor.
   const preview = (color: string) => {
     setAccent(color)
     if (HEX.test(color)) applyBrand(color)
@@ -64,11 +65,11 @@ export function CompanyPage() {
     if (name.trim().length < 2) return setError('Informe o nome da empresa.')
     if (!HEX.test(accent)) return setError('Escolha uma cor válida.')
     try {
-      // `settings` is replaced as a whole: keep keys this screen doesn't edit.
+      // `settings` é substituído inteiro: preserva as chaves que esta tela não edita.
       await save.mutateAsync({ name: name.trim(), timezone, settings: { ...tenant.settings, accent_color: accent } })
       toast({ message: 'Dados da empresa salvos.' })
     } catch (exception) {
-      setError(exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.')
+      setError(describeError(exception))
     }
   }
 

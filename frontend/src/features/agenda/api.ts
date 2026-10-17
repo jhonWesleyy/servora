@@ -1,65 +1,71 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+/**
+ * Dados da agenda: catálogo, expediente, bloqueios, horários e disponibilidade.
+ *
+ * A disponibilidade sempre vem da API (`check_slot` no Django é a regra final);
+ * aqui só buscamos e invalidamos o cache depois de cada alteração.
+ */
+import { useMutation, useQuery } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
-import { useTenant } from '@/lib/tenant'
-import type { Appointment, Customer, CustomerStatus, Page, Professional, Service, Slot, TimeOff, WorkingHours } from '@/lib/types'
+import { useInvalidateTenantData, useTenantKey } from '@/lib/tenantQuery'
+import type { Appointment, Page, Professional, Service, Slot, TimeOff, WorkingHours } from '@/lib/types'
 
-// Every key starts with the tenant id, so cached data can never cross companies.
-function useKey(...parts: unknown[]) {
-  const { membership } = useTenant()
-  return [membership?.tenant_id, ...parts]
-}
-
+/** Listas curtas (catálogo, equipe) vêm inteiras numa página só. */
 const ALL = { page_size: 500 }
+/** Catálogo e expediente mudam pouco: 5 minutos de cache evitam recarregar a cada tela. */
+const RARELY_CHANGES = 5 * 60_000
 
+/** Profissionais ativos (as telas de configuração usam `useAllProfessionals`, que inclui inativos). */
 export function useProfessionals() {
   return useQuery({
-    queryKey: useKey('professionals'),
+    queryKey: useTenantKey('professionals'),
     queryFn: async () => (await api<Page<Professional>>('/scheduling/professionals/', { query: ALL })).results,
     select: (professionals) => professionals.filter((p) => p.is_active),
-    staleTime: 5 * 60_000,
+    staleTime: RARELY_CHANGES,
   })
 }
 
+/** Serviços ativos, os únicos que podem ser agendados. */
 export function useServices() {
   return useQuery({
-    queryKey: useKey('services'),
+    queryKey: useTenantKey('services'),
     queryFn: async () => (await api<Page<Service>>('/scheduling/services/', { query: ALL })).results,
     select: (services) => services.filter((s) => s.is_active),
-    staleTime: 5 * 60_000,
+    staleTime: RARELY_CHANGES,
   })
 }
 
 export function useWorkingHours() {
   return useQuery({
-    queryKey: useKey('working-hours'),
+    queryKey: useTenantKey('working-hours'),
     queryFn: async () => (await api<Page<WorkingHours>>('/scheduling/working-hours/', { query: ALL })).results,
-    staleTime: 5 * 60_000,
+    staleTime: RARELY_CHANGES,
   })
 }
 
 export function useTimeOff(day: string) {
   return useQuery({
-    queryKey: useKey('time-off', day),
+    queryKey: useTenantKey('time-off', day),
     queryFn: async () =>
       (await api<Page<TimeOff>>('/scheduling/time-off/', { query: { date_from: day, date_to: day, ...ALL } })).results,
   })
 }
 
+/** Horários de um dia (a lista se atualiza sozinha a cada minuto). */
 export function useAppointments(day: string) {
   return useQuery({
-    queryKey: useKey('appointments', day),
+    queryKey: useTenantKey('appointments', day),
     queryFn: async () =>
       (await api<Page<Appointment>>('/scheduling/appointments/', { query: { date_from: day, date_to: day, ...ALL } }))
         .results,
-    refetchInterval: 60_000, // the front desk keeps this screen open all day
+    refetchInterval: 60_000, // a recepção deixa esta tela aberta o dia todo
   })
 }
 
-/** A week (or any range) of appointments; follows pagination so a busy week is never cut short. */
+/** Horários de um intervalo (a semana); segue a paginação para uma semana cheia nunca vir cortada. */
 export function useAppointmentsRange(from: string, to: string) {
   return useQuery({
-    queryKey: useKey('appointments', from, to),
+    queryKey: useTenantKey('appointments', from, to),
     queryFn: async () => {
       const all: Appointment[] = []
       for (let page = 1; ; page += 1) {
@@ -74,10 +80,10 @@ export function useAppointmentsRange(from: string, to: string) {
   })
 }
 
-/** Earliest free slot from `fromDay` on (the API looks up to `searched_days` ahead). */
+/** Primeiro horário livre a partir de `fromDay` (a API procura até `searched_days` dias à frente). */
 export function useNextSlot(serviceId: string, fromDay: string, professionalId: string, enabled = true) {
   return useQuery({
-    queryKey: useKey('availability', 'next', serviceId, fromDay, professionalId),
+    queryKey: useTenantKey('availability', 'next', serviceId, fromDay, professionalId),
     queryFn: () =>
       api<{ slot: Slot | null; searched_days: number }>('/scheduling/availability/next/', {
         query: { service: serviceId, from: fromDay, professional: professionalId || undefined },
@@ -86,9 +92,10 @@ export function useNextSlot(serviceId: string, fromDay: string, professionalId: 
   })
 }
 
+/** Horários livres de um dia; `excludeId` trata como livre o horário que está sendo remarcado. */
 export function useAvailability(serviceId: string, day: string, professionalId: string, excludeId?: string) {
   return useQuery({
-    queryKey: useKey('availability', serviceId, day, professionalId, excludeId),
+    queryKey: useTenantKey('availability', serviceId, day, professionalId, excludeId),
     queryFn: async () =>
       (
         await api<{ slots: Slot[] }>('/scheduling/availability/', {
@@ -99,27 +106,10 @@ export function useAvailability(serviceId: string, day: string, professionalId: 
   })
 }
 
-export function useCustomerSearch(term: string) {
-  const query = term.trim()
-  return useQuery({
-    queryKey: useKey('customer-search', query),
-    queryFn: async () => (await api<Page<Customer>>('/crm/customers/', { query: { q: query, page_size: 8 } })).results,
-    enabled: query.length >= 2,
-    placeholderData: (previous) => previous,
-  })
-}
-
+/** Depois de mexer num horário, tudo que depende dele é recarregado (clientes mostram última/próxima visita). */
 function useInvalidateAgenda() {
-  const queryClient = useQueryClient()
-  const { membership } = useTenant()
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'appointments'] }),
-      queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'availability'] }),
-      queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'time-off'] }),
-      // Customers show their last visit and next appointment.
-      queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'customers'] }),
-    ])
+  const invalidate = useInvalidateTenantData()
+  return () => invalidate('appointments', 'availability', 'time-off', 'customers')
 }
 
 export interface NewAppointment {
@@ -138,7 +128,7 @@ export function useCreateAppointment() {
   })
 }
 
-/** Move an appointment; the API re-checks the slot and recomputes the end time. */
+/** Remarca um horário; a API confere o novo horário e recalcula o fim. */
 export function useRescheduleAppointment() {
   const invalidate = useInvalidateAgenda()
   return useMutation({
@@ -159,15 +149,5 @@ export function useAppointmentAction() {
         body: action === 'cancel' ? { reason: reason ?? '' } : {},
       }),
     onSuccess: invalidate,
-  })
-}
-
-export function useCreateCustomer() {
-  const queryClient = useQueryClient()
-  const { membership } = useTenant()
-  return useMutation({
-    mutationFn: (body: { full_name: string; phone: string; status?: CustomerStatus }) =>
-      api<Customer>('/crm/customers/', { method: 'POST', body: { ...body, source: 'manual' } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [membership?.tenant_id, 'customers'] }),
   })
 }

@@ -1,7 +1,7 @@
-"""Django settings for the AtendePro Core SaaS.
+"""Configurações do Django do AtendePro Core SaaS.
 
-All environment-specific values come from environment variables (or a local
-`.env` file, see `.env.example`).
+Tudo que muda por ambiente vem de variáveis de ambiente (ou de um `.env` local,
+ver `.env.example`).
 """
 
 from datetime import timedelta
@@ -24,7 +24,7 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("DJANGO_CSRF_TRUSTED_ORIGINS")
-# Shared secret other AtendePro services use to call /internal/v1/ (see integrations/internal.py).
+# Segredo compartilhado com os outros serviços do AtendePro para chamar /internal/v1/ (ver integrations/internal.py).
 INTERNAL_SERVICE_TOKEN = env("INTERNAL_SERVICE_TOKEN")
 
 INSTALLED_APPS = [
@@ -107,11 +107,11 @@ if not DEBUG:
     SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=True)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    # Raise only once HTTPS is confirmed on every subdomain: browsers cache it.
+    # Só aumente quando o HTTPS estiver confirmado em todos os subdomínios: o navegador guarda isso.
     SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", default=0)
 
 REST_FRAMEWORK = {
-    # JWT for the SPA; session auth only to use the browsable API while developing.
+    # JWT para o SPA; sessão só para usar a API navegável durante o desenvolvimento.
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         *(["rest_framework.authentication.SessionAuthentication"] if DEBUG else []),
@@ -129,9 +129,9 @@ REST_FRAMEWORK = {
     },
 }
 
-# Access token: short-lived, kept in memory by the SPA, sent as `Authorization: Bearer`.
-# Refresh token: only ever in an httpOnly cookie (see identity/auth.py), rotated on use
-# and blacklisted on logout.
+# Access token: vida curta, fica em memória no SPA, vai em `Authorization: Bearer`.
+# Refresh token: só num cookie httpOnly (ver identity/auth.py), trocado a cada uso
+# e invalidado ao sair.
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=15)),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=env.int("JWT_REFRESH_DAYS", default=7)),
@@ -149,5 +149,5 @@ JWT_REFRESH_COOKIE = {
 }
 
 CORS_ALLOWED_ORIGINS = env("DJANGO_CORS_ALLOWED_ORIGINS")
-CORS_ALLOW_CREDENTIALS = True  # the refresh cookie
+CORS_ALLOW_CREDENTIALS = True  # o cookie de refresh
 CORS_ALLOW_HEADERS = [*default_cors_headers, "x-tenant-id"]

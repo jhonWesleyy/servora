@@ -1,11 +1,11 @@
-"""JWT login for the SPA.
+"""Login JWT para o SPA.
 
-The refresh token never reaches JavaScript: it lives in an httpOnly cookie
-scoped to `/api/v1/auth/`. The SPA keeps the access token in memory and calls
-`refresh/` on page load and whenever the access token expires.
+O refresh token nunca chega ao JavaScript: fica num cookie httpOnly restrito a
+`/api/v1/auth/`. O SPA guarda o access token em memória e chama `refresh/` ao
+abrir a página e sempre que o access token expira.
 
-These views skip DRF authentication on purpose, so no CSRF check applies;
-the cookie's SameSite attribute keeps it off cross-site requests.
+Estas views pulam a autenticação do DRF de propósito, então não há checagem de
+CSRF; o atributo SameSite do cookie o mantém fora de requisições de outros sites.
 """
 
 from django.conf import settings
@@ -50,7 +50,7 @@ class AuthView(APIView):
 
 
 class LoginView(AuthView):
-    """`{"email", "password"}` → `{"access"}` + refresh cookie."""
+    """`{"email", "password"}` → `{"access"}` + cookie de refresh."""
 
     throttle_scope = "auth_login"
 
@@ -59,7 +59,7 @@ class LoginView(AuthView):
         try:
             serializer.is_valid(raise_exception=True)
         except AuthenticationFailed:
-            # Returned, not raised: raising would roll back the audit row (ATOMIC_REQUESTS).
+            # Devolvido, não lançado: lançar desfaria o registro de auditoria (ATOMIC_REQUESTS).
             record("auth.login_failed", changes={"email": str(request.data.get("email", ""))[:254]}, request=request)
             return Response({"detail": "E-mail ou senha inválidos."}, status=status.HTTP_401_UNAUTHORIZED)
 
@@ -70,7 +70,7 @@ class LoginView(AuthView):
 
 
 class RefreshView(AuthView):
-    """Refresh cookie → `{"access"}` + rotated refresh cookie."""
+    """Cookie de refresh → `{"access"}` + cookie de refresh novo (rotação)."""
 
     throttle_scope = "auth_refresh"
 
@@ -82,7 +82,7 @@ class RefreshView(AuthView):
         try:
             serializer.is_valid(raise_exception=True)
         except TokenError, AuthenticationFailed:
-            # Expired, blacklisted (already rotated) or the user was deactivated.
+            # Expirado, invalidado (já trocado) ou o usuário foi desativado.
             response = Response(INVALID_SESSION, status=status.HTTP_401_UNAUTHORIZED)
             clear_refresh_cookie(response)
             return response
@@ -93,7 +93,7 @@ class RefreshView(AuthView):
 
 
 class LogoutView(AuthView):
-    """Blacklists the refresh token and clears the cookie. Always 204."""
+    """Invalida o refresh token e apaga o cookie. Responde sempre 204."""
 
     def post(self, request):
         token = request.COOKIES.get(COOKIE["key"])
@@ -111,13 +111,13 @@ INVALID_INVITATION = {"detail": "Convite inválido ou expirado. Peça um novo a 
 
 
 def end_all_sessions(user):
-    """Blacklist every refresh token of `user` (access tokens die within 15 minutes)."""
+    """Invalida todos os refresh tokens de `user` (os access tokens expiram em até 15 minutos)."""
     for token in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=token)
 
 
 def start_session(user, **extra):
-    """Log `user` in as LoginView does: access token in the body, refresh token in the cookie."""
+    """Inicia a sessão de `user` como o LoginView: access token no corpo, refresh token no cookie."""
     update_last_login(User, user)
     refresh = RefreshToken.for_user(user)
     response = Response({"access": str(refresh.access_token), **extra})
@@ -126,8 +126,8 @@ def start_session(user, **extra):
 
 
 class InvitationView(AuthView):
-    """Public preview of an invite: which company, which role, and whether the e-mail
-    already has an account (then accepting asks for that password instead of a new one)."""
+    """Prévia pública do convite: qual empresa, qual papel e se o e-mail já tem conta
+    (nesse caso o aceite pede a senha dela, em vez de criar uma nova)."""
 
     throttle_scope = "auth_invitation"
 
@@ -140,7 +140,7 @@ class InvitationView(AuthView):
                 "tenant_name": invitation.tenant.name,
                 "email": invitation.email,
                 "role": invitation.role,
-                # An unconfirmed account is treated as new: accepting sets its password.
+                # Conta não confirmada é tratada como nova: o aceite define a senha dela.
                 "has_account": User.objects.filter(email__iexact=invitation.email, email_confirmed=True).exists(),
                 "expires_at": invitation.expires_at,
             }
@@ -148,13 +148,13 @@ class InvitationView(AuthView):
 
 
 class AcceptInvitationView(AuthView):
-    """New account: `{"full_name", "password"}`; existing account: `{"password"}` (their
-    current one, proving it's them). Joins the tenant and logs in like `login/`.
+    """Conta nova: `{"full_name", "password"}`; conta existente: `{"password"}` (a senha atual,
+    provando que é a pessoa). Entra na empresa e inicia a sessão como o `login/`.
 
-    An existing but unconfirmed account (created from another invite link) is handled like a
-    new one: the password is replaced, its sessions are ended and every membership it had is
-    deactivated, so it restarts with only this company. Whoever held the account loses it, and
-    the new holder never inherits access to other companies' data (ADR 0004)."""
+    Uma conta existente mas não confirmada (criada por outro link de convite) é tratada como
+    nova: a senha é trocada, as sessões são encerradas e todos os vínculos são desativados, e
+    ela recomeça só com esta empresa. Quem tinha a conta a perde, e quem a recupera nunca
+    herda acesso a dados de outras empresas (ADR 0004)."""
 
     throttle_scope = "auth_invitation"
 
@@ -167,7 +167,7 @@ class AcceptInvitationView(AuthView):
 
         if user is not None and user.email_confirmed:
             if not user.is_active or not user.check_password(password):
-                # Returned, not raised, so the audit row survives (ATOMIC_REQUESTS).
+                # Devolvido, não lançado, para o registro de auditoria sobreviver (ATOMIC_REQUESTS).
                 record(
                     "auth.invitation_failed",
                     tenant=invitation.tenant,
@@ -198,7 +198,7 @@ class AcceptInvitationView(AuthView):
                 user.full_name = full_name
                 user.save(update_fields=["password", "full_name"])
                 end_all_sessions(user)
-                # Each company that loses this login sees it in its own audit log.
+                # Cada empresa que perde este login vê isso na própria auditoria.
                 for membership in user.memberships.filter(is_active=True).select_related("tenant"):
                     membership.is_active = False
                     membership.save(update_fields=["is_active", "updated_at"])

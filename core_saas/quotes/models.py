@@ -22,7 +22,7 @@ ALLOWED_TRANSITIONS = {
 
 
 class Quote(PricedDocument):
-    """Orçamento. Editable only as a draft; `revise` brings a sent/rejected quote back to draft."""
+    """Orçamento. Só é editável como rascunho; `revise` traz um enviado/recusado de volta a rascunho."""
 
     customer = models.ForeignKey("crm.Customer", on_delete=models.PROTECT, related_name="quotes")
     status = models.CharField(max_length=10, choices=QuoteStatus.choices, default=QuoteStatus.DRAFT)
@@ -40,7 +40,7 @@ class Quote(PricedDocument):
 
     @property
     def is_expired(self):
-        """Expiry is computed, not stored: a sent quote past `valid_until` can't be approved."""
+        """O vencimento é calculado, não gravado: um orçamento enviado e vencido não pode ser aprovado."""
         if self.status != QuoteStatus.SENT or self.valid_until is None:
             return False
         return self.valid_until < timezone.localdate(timezone=self.tenant.tzinfo)

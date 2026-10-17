@@ -1,12 +1,12 @@
 /**
- * Geometry of the day grid. Everything is in minutes since local midnight
- * (tenant timezone); the component multiplies by PX_PER_MINUTE.
+ * Geometria da grade do dia. Tudo em minutos desde a meia-noite local (fuso da
+ * empresa); o componente multiplica por PX_PER_MINUTE.
  *
- * Bookability mirrors the API's rule (scheduling/services.py::check_slot):
- * inside the professional's working hours for that weekday, outside time off.
+ * O que pode ser agendado espelha a regra da API (scheduling/services.py::check_slot):
+ * dentro do expediente do profissional naquele dia da semana e fora dos bloqueios.
  */
 
-export const PX_PER_MINUTE = 1.6 // 30 min = 48px: two lines of text fit in a short block
+export const PX_PER_MINUTE = 1.6 // 30 min = 48px: cabem duas linhas de texto num bloco curto
 export const SLOT_MINUTES = 30
 const FALLBACK_START = 8 * 60
 const FALLBACK_END = 20 * 60
@@ -23,7 +23,7 @@ export function parseClock(value: string) {
   return hours * 60 + minutes
 }
 
-/** Monday=0 … Sunday=6, matching Django's WorkingHours.weekday. */
+/** Segunda=0 … domingo=6, igual a WorkingHours.weekday no Django. */
 export function weekdayOf(day: string) {
   return (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7
 }
@@ -32,7 +32,7 @@ export function overlaps(a: Interval, b: Interval) {
   return a.start < b.end && b.start < a.end
 }
 
-/** Sorted, merged copy of `intervals`. */
+/** Cópia ordenada de `intervals`, com os que se tocam unidos. */
 export function merge(intervals: Interval[]): Interval[] {
   const sorted = [...intervals].filter((i) => i.end > i.start).sort((a, b) => a.start - b.start)
   const merged: Interval[] = []
@@ -44,7 +44,7 @@ export function merge(intervals: Interval[]): Interval[] {
   return merged
 }
 
-/** Parts of `base` not covered by `cuts`. */
+/** Partes de `base` que `cuts` não cobre. */
 export function subtract(base: Interval[], cuts: Interval[]): Interval[] {
   const result: Interval[] = []
   const blocks = merge(cuts)
@@ -67,7 +67,7 @@ interface Shift {
   end_time: string
 }
 
-/** One professional's working windows on `weekday`. */
+/** Janelas de trabalho de um profissional em `weekday`. */
 export function workingWindows(shifts: Shift[], professionalId: string, weekday: number): Interval[] {
   return merge(
     shifts
@@ -77,9 +77,9 @@ export function workingWindows(shifts: Shift[], professionalId: string, weekday:
 }
 
 /**
- * Hours shown on the grid: from the earliest opening to the latest closing among
- * the professionals working that day (08:00–20:00 when nobody works), widened to
- * whole hours around any appointment outside it and around "now" when close.
+ * Horas exibidas na grade: da abertura mais cedo ao fechamento mais tarde entre os
+ * profissionais que trabalham no dia (08:00–20:00 quando ninguém trabalha),
+ * alargadas em horas cheias para caber horários fora disso e o "agora" quando perto.
  */
 export function visibleRange(items: Interval[], now?: number, windows: Interval[] = []): Interval {
   let start = FALLBACK_START
@@ -106,9 +106,9 @@ export interface Placed<T> {
 }
 
 /**
- * Side-by-side lanes for items that overlap in one column. Open appointments
- * never overlap (the database forbids it), but a "no-show" frees its slot, so
- * a new booking can sit on top of it.
+ * Faixas lado a lado para itens que se sobrepõem numa coluna. Horários em aberto
+ * nunca se sobrepõem (o banco proíbe), mas uma falta libera o horário, então um
+ * novo agendamento pode ficar por cima dela.
  */
 export function placeInLanes<T extends Interval>(items: T[]): Placed<T>[] {
   const sorted = [...items].sort((a, b) => a.start - b.start || b.end - a.end)

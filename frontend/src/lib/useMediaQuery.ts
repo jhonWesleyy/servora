@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/** Live match of a CSS media query, e.g. useMediaQuery('(min-width: 768px)'). */
+/** Resultado ao vivo de uma media query, ex.: useMediaQuery('(min-width: 768px)'). */
 export function useMediaQuery(query: string) {
   return useSyncExternalStore(
     (onChange) => {

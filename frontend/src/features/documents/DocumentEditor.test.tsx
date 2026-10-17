@@ -14,7 +14,9 @@ vi.mock('@/lib/tenant', () => ({
 }))
 vi.mock('@/features/agenda/api', () => ({
   useServices: () => ({ data: [{ id: 's1', name: 'Troca de óleo', price: '120.00', duration_minutes: 30 }] }),
-  useCreateCustomer: () => ({ mutateAsync: vi.fn() }),
+}))
+vi.mock('@/features/customers/api', () => ({
+  useSaveCustomer: () => ({ mutateAsync: vi.fn() }),
   useCustomerSearch: () => ({ data: [], isFetching: false }),
 }))
 
@@ -86,7 +88,7 @@ describe('quoteMessage', () => {
       notes: 'Pagamento na entrega.',
     } as Quote
     // Intl puts a no-break space after R$.
-    expect(quoteMessage(quote, 'Barbearia', 'America/Sao_Paulo').replace(/\u00a0/g, ' ')).toBe(
+    expect(quoteMessage(quote, 'Barbearia').replace(/\u00a0/g, ' ')).toBe(
       [
         'Orçamento nº 7 de Barbearia',
         '',

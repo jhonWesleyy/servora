@@ -9,10 +9,10 @@ from tenants.sequences import next_number
 
 
 class LineItemSerializer(serializers.ModelSerializer):
-    """Items are written as a whole list with their document.
+    """Os itens são gravados como lista inteira junto com o documento.
 
-    `description` and `unit_price` default to the service's name and price.
-    Subclasses set `Meta.model`.
+    `description` e `unit_price` vêm, por padrão, do nome e do preço do serviço.
+    As subclasses definem `Meta.model`.
     """
 
     service = TenantPrimaryKeyRelatedField(queryset=Service.objects.all(), required=False, allow_null=True)
@@ -39,10 +39,10 @@ class LineItemSerializer(serializers.ModelSerializer):
 
 
 class PricedDocumentSerializer(serializers.ModelSerializer):
-    """Creates/updates a `PricedDocument` together with its items and totals.
+    """Cria/atualiza um `PricedDocument` junto com seus itens e totais.
 
-    Subclasses declare `items = <ItemSerializer>(many=True, ...)` and set
-    `sequence_key` plus `item_parent_field` (the item's FK to the document).
+    As subclasses declaram `items = <ItemSerializer>(many=True, ...)` e definem
+    `sequence_key` e `item_parent_field` (a FK do item para o documento).
     """
 
     sequence_key: str
@@ -65,7 +65,7 @@ class PricedDocumentSerializer(serializers.ModelSerializer):
         return instance
 
     def _save_with_items(self, document, items_data):
-        """Replace the items when `items_data` is given; always recompute totals."""
+        """Substitui os itens quando `items_data` vem preenchido; recalcula os totais sempre."""
         item_model = self.Meta.model._meta.get_field("items").related_model
         assert item_model is not None and not isinstance(item_model, str)
         if items_data is None:

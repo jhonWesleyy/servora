@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
-/** Plain list of settings records: one row per item, opening its editor. */
+/** Lista simples de cadastros: uma linha por item, que abre o editor dele. */
 export function SettingsList({ children }: { children: ReactNode }) {
   return <ul className="divide-y divide-rule overflow-hidden rounded-lg border border-rule bg-surface">{children}</ul>
 }

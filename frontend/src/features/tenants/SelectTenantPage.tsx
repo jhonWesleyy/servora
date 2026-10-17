@@ -3,14 +3,9 @@ import { Building2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
-import type { Role } from '@/lib/types'
+import { ROLE_LABELS } from '@/lib/roles'
 
-export const ROLE_LABELS: Record<Role, string> = {
-  owner: 'Proprietário',
-  admin: 'Administrador',
-  staff: 'Equipe',
-}
-
+/** Escolha de empresa para quem tem acesso a mais de uma (ou aviso, se não tiver nenhuma). */
 export function SelectTenantPage() {
   const { state, logout } = useAuth()
   const { memberships, select } = useTenant()

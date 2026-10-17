@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { ErrorMessage } from '@/components/ui/feedback'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useCreateCustomer, useServices } from '@/features/agenda/api'
+import { useServices } from '@/features/agenda/api'
+import { useSaveCustomer } from '@/features/customers/api'
 import { CustomerSearch } from '@/features/customers/CustomerSearch'
 import { ApiError } from '@/lib/api'
 import { formatPhone } from '@/lib/phone'
@@ -15,13 +16,13 @@ import { cn, formatMoney } from '@/lib/utils'
 
 import type { DocumentInput } from './api'
 
-/** "49,90" or "49.90" → 49.9; NaN when it isn't a number. */
+/** "49,90" ou "49.90" → 49.9; NaN quando não é número. */
 export function parseDecimal(value: string) {
   const text = value.trim().replace(/\s/g, '').replace(',', '.')
   return /^\d+(\.\d{1,2})?$/.test(text) ? Number(text) : Number.NaN
 }
 
-/** Inverse for inputs: "49.90" → "49,90". */
+/** O inverso, para os campos: "49.90" → "49,90". */
 const toInput = (value: string) => value.replace('.', ',')
 
 interface ItemDraft {
@@ -50,11 +51,11 @@ export interface ChosenCustomer {
 
 interface Props {
   initial: { customer: ChosenCustomer | null; notes: string; discount: string; items: LineItem[] }
-  /** The customer can't change (e.g. a work order made from a quote). */
+  /** O cliente não pode ser trocado (ex.: OS gerada de um orçamento). */
   customerLocked?: boolean
-  /** Status for customers created here: a quote is usually for a lead. */
+  /** Situação de quem for cadastrado aqui: orçamento costuma ser para um lead. */
   newCustomerStatus: CustomerStatus
-  /** Kind-specific fields (validity, professional, date), rendered under the customer. */
+  /** Campos de cada tipo de documento (validade, responsável, data), exibidos abaixo do cliente. */
   extraFields?: ReactNode
   submitLabel: string
   submittingLabel: string
@@ -62,7 +63,10 @@ interface Props {
   onCancel?: () => void
 }
 
-/** Shared form for quotes and work orders. Totals here are a preview; the API computes the real ones. */
+/**
+ * Formulário comum a orçamentos e OS: cliente, itens, desconto e observações.
+ * Os totais aqui são só prévia; quem calcula os valores de verdade é a API.
+ */
 export function DocumentEditor({
   initial,
   customerLocked,
@@ -75,7 +79,7 @@ export function DocumentEditor({
 }: Props) {
   const { terms } = useCurrentTenant()
   const services = useServices()
-  const createCustomer = useCreateCustomer()
+  const createCustomer = useSaveCustomer()
   const [customer, setCustomer] = useState<ChosenCustomer | null>(initial.customer)
   const [newCustomer, setNewCustomer] = useState<{ full_name: string; phone: string } | null>(null)
   const [items, setItems] = useState<ItemDraft[]>(() => (initial.items.length ? initial.items.map(draft) : [draft()]))
@@ -225,7 +229,7 @@ export function DocumentEditor({
                       const service = services.data?.find((s) => s.id === event.target.value)
                       update(item.key, {
                         service: event.target.value,
-                        // Picking a service fills name and price; both stay editable.
+                        // Escolher um serviço preenche descrição e preço; os dois continuam editáveis.
                         ...(service && { description: service.name, unit_price: toInput(service.price) }),
                       })
                     }}

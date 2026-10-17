@@ -31,11 +31,11 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractBaseUser, PermissionsMixin):
-    """Global identity, logged in by e-mail.
+    """Identidade global, com login por e-mail.
 
-    A user reaches tenant data only through a `Membership`. `is_staff` and
-    `is_superuser` refer to the internal SaaS team (Django admin), never to a
-    tenant's own staff.
+    O usuário só chega aos dados de uma empresa por um `Membership`. `is_staff` e
+    `is_superuser` são do time interno do SaaS (admin do Django), nunca da equipe
+    de uma empresa cliente.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -44,9 +44,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
-    # False for accounts created from an invitation link: whoever held the link chose the
-    # password, which doesn't prove they own the address. Until e-mail confirmation exists,
-    # a later invite to this address may set a new password (see ADR 0004).
+    # False para contas criadas por link de convite: quem tinha o link escolheu a senha, o que
+    # não prova que é dono do e-mail. Até existir confirmação por e-mail, um convite posterior
+    # para este endereço pode definir uma senha nova (ver ADR 0004).
     email_confirmed = models.BooleanField(default=True)
 
     objects = UserManager()
@@ -59,7 +59,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class Membership(TenantScopedModel):
-    """Links a user to a tenant with a role."""
+    """Liga um usuário a uma empresa com um papel."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="memberships")
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.STAFF)
@@ -75,10 +75,10 @@ class Membership(TenantScopedModel):
 
 
 class Invitation(TenantScopedModel):
-    """A pending invite to join a tenant with a role.
+    """Convite pendente para entrar numa empresa com um papel.
 
-    Only a SHA-256 of the token is stored; the raw token exists once, in the
-    link handed to the inviter. Accepting creates (or reactivates) the Membership.
+    Só o SHA-256 do token é guardado; o token puro existe uma vez, no link entregue a
+    quem convidou. Aceitar cria (ou reativa) o Membership.
     """
 
     email = models.EmailField()
@@ -93,7 +93,7 @@ class Invitation(TenantScopedModel):
     class Meta:
         ordering = ["-created_at"]
         constraints = [
-            # At most one open invite per person and company (a new one replaces the old).
+            # No máximo um convite em aberto por pessoa e empresa (um novo substitui o antigo).
             models.UniqueConstraint(
                 fields=["tenant", "email"],
                 condition=models.Q(accepted_at__isnull=True, revoked_at__isnull=True),

@@ -5,15 +5,16 @@ import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
-import { ErrorMessage } from '@/components/ui/feedback'
+import { EmptyState, ErrorMessage } from '@/components/ui/feedback'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
-import { ApiError } from '@/lib/api'
+import { describeError } from '@/lib/api'
 import { useCurrentTenant } from '@/lib/tenant'
 
 import { useAllProfessionals, useAllServices, useSaveProfessional } from './api'
 import { ListSkeleton, SettingsList, SettingsListItem } from './SettingsList'
 
+/** Lista de profissionais (os inativos ficam escondidos atrás de um link). */
 export function ProfessionalsPage() {
   const { terms } = useCurrentTenant()
   const navigate = useNavigate()
@@ -49,9 +50,9 @@ export function ProfessionalsPage() {
         ) : professionals.isError ? (
           <ErrorMessage>Não foi possível carregar a lista. Recarregue a página.</ErrorMessage>
         ) : visible.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-8 text-center text-sm text-graphite">
+          <EmptyState>
             Nenhum {singular} cadastrado ainda.
-          </p>
+          </EmptyState>
         ) : (
           <SettingsList>
             {visible.map((professional) => (
@@ -81,7 +82,7 @@ export function ProfessionalsPage() {
   )
 }
 
-/** Just the name; services and working hours are set on the next screen. */
+/** Só o nome; serviços e expediente são definidos na tela seguinte. */
 function NewProfessionalDialog({ onClose }: { onClose: () => void }) {
   const { terms } = useCurrentTenant()
   const navigate = useNavigate()
@@ -98,7 +99,7 @@ function NewProfessionalDialog({ onClose }: { onClose: () => void }) {
       toast({ message: `${professional.name} cadastrado. Agora escolha os serviços e o expediente.` })
       navigate(professional.id)
     } catch (exception) {
-      setError(exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.')
+      setError(describeError(exception))
     }
   }
 

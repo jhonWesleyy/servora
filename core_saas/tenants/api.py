@@ -1,3 +1,4 @@
+import json
 import re
 
 from rest_framework import generics, serializers
@@ -5,6 +6,8 @@ from rest_framework import generics, serializers
 from audit.services import record
 from common.views import TenantAPIMixin
 from tenants.models import Tenant
+
+MAX_SETTINGS_BYTES = 10_000
 
 
 class TenantSerializer(serializers.ModelSerializer):
@@ -16,15 +19,18 @@ class TenantSerializer(serializers.ModelSerializer):
     def validate_settings(self, value):
         if not isinstance(value, dict):
             raise serializers.ValidationError("Configurações inválidas.")
+        # JSON livre, mas pequeno: são preferências de tela, não um lugar para guardar dados.
+        if len(json.dumps(value)) > MAX_SETTINGS_BYTES:
+            raise serializers.ValidationError("Configurações grandes demais.")
         accent = value.get("accent_color")
-        # Rendered into the stylesheet by the frontend: plain #RRGGBB only.
+        # O frontend coloca o valor na folha de estilo: só #RRGGBB puro.
         if accent is not None and not (isinstance(accent, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", accent)):
             raise serializers.ValidationError({"accent_color": "Use uma cor no formato #RRGGBB."})
         return value
 
 
 class CurrentTenantView(TenantAPIMixin, generics.RetrieveUpdateAPIView):
-    """The tenant selected by the `X-Tenant-ID` header."""
+    """A empresa escolhida pelo cabeçalho `X-Tenant-ID`."""
 
     serializer_class = TenantSerializer
     tenant_permissions = {"read": "tenant.view", "write": "tenant.manage"}

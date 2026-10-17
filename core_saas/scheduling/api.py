@@ -1,5 +1,3 @@
-from datetime import datetime, time, timedelta
-
 from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -9,7 +7,7 @@ from rest_framework.views import APIView
 
 from audit.services import record
 from common.serializers import TenantPrimaryKeyRelatedField
-from common.views import TenantAPIMixin, TenantScopedMixin, uuid_param
+from common.views import TenantAPIMixin, TenantScopedMixin, date_param, requested_period, uuid_param
 from crm.models import Customer
 from identity.models import Membership
 from scheduling.models import Appointment, AppointmentStatus, Professional, Service, TimeOff, WorkingHours
@@ -20,19 +18,7 @@ MANAGE = "scheduling.manage"
 CONFIGURE = "scheduling.configure"
 
 
-def date_param(request, name, required=False):
-    value = request.query_params.get(name)
-    if not value:
-        if required:
-            raise ValidationError({name: "Obrigatório (AAAA-MM-DD)."})
-        return None
-    try:
-        return datetime.strptime(value, "%Y-%m-%d").date()
-    except ValueError:
-        raise ValidationError({name: "Data inválida (AAAA-MM-DD)."}) from None
-
-
-# --- Catalog and professionals (configuration) ------------------------------
+# --- Catálogo e profissionais (configuração) --------------------------------
 
 
 class ServiceSerializer(serializers.ModelSerializer):
@@ -49,7 +35,7 @@ class ServiceViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """No delete: past appointments reference services. Deactivate instead."""
+    """Sem exclusão: horários antigos referenciam o serviço. Desative em vez de apagar."""
 
     queryset = Service.objects.all()
     serializer_class = ServiceSerializer
@@ -82,7 +68,7 @@ class ProfessionalViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """No delete: past appointments reference professionals. Deactivate instead."""
+    """Sem exclusão: horários antigos referenciam o profissional. Desative em vez de apagar."""
 
     queryset = Professional.objects.prefetch_related("services")
     serializer_class = ProfessionalSerializer
@@ -90,8 +76,8 @@ class ProfessionalViewSet(
 
     @action(detail=True, methods=["get", "put"], url_path="working-hours")
     def working_hours(self, request, pk=None):
-        """The professional's whole week. PUT replaces it atomically, so editing one
-        interval can never collide with another that is about to change too."""
+        """A semana inteira do profissional. O PUT a substitui de uma vez, para a edição de um
+        intervalo nunca colidir com outro que também está mudando."""
         professional = self.get_object()
         if request.method == "PUT":
             serializer = WeekSerializer(data=request.data)
@@ -172,7 +158,7 @@ class WorkingHoursViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         return queryset
 
 
-# --- Day-to-day agenda -------------------------------------------------------
+# --- Agenda do dia a dia -------------------------------------------------------
 
 
 class TimeOffSerializer(serializers.ModelSerializer):
@@ -191,8 +177,8 @@ class TimeOffSerializer(serializers.ModelSerializer):
 
 
 class TimeOffViewSet(TenantScopedMixin, viewsets.ModelViewSet):
-    """Filters: `professional`, and `date_from` / `date_to` (AAAA-MM-DD, inclusive,
-    tenant timezone), which keep any time off that overlaps those days."""
+    """Filtros: `professional` e `date_from` / `date_to` (AAAA-MM-DD, inclusivos, no fuso
+    da empresa), que mantêm qualquer bloqueio que encoste nesses dias."""
 
     queryset = TimeOff.objects.all()
     serializer_class = TimeOffSerializer
@@ -201,13 +187,14 @@ class TimeOffViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         request = self.request
-        tz = request.tenant.tzinfo
         if professional := uuid_param(request, "professional"):
             queryset = queryset.filter(professional_id=professional)
-        if date_from := date_param(request, "date_from"):
-            queryset = queryset.filter(ends_at__gt=datetime.combine(date_from, time.min, tzinfo=tz))
-        if date_to := date_param(request, "date_to"):
-            queryset = queryset.filter(starts_at__lt=datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz))
+        # Mantém qualquer bloqueio que encoste no período (pode começar antes ou terminar depois).
+        start, end = requested_period(request)
+        if start:
+            queryset = queryset.filter(ends_at__gt=start)
+        if end:
+            queryset = queryset.filter(starts_at__lt=end)
         return queryset
 
 
@@ -215,9 +202,9 @@ class AppointmentSerializer(serializers.ModelSerializer):
     customer = TenantPrimaryKeyRelatedField(queryset=Customer.objects.all())
     professional = TenantPrimaryKeyRelatedField(queryset=Professional.objects.all())
     service = TenantPrimaryKeyRelatedField(queryset=Service.objects.all())
-    # Display names so agenda screens don't need extra lookups.
+    # Nomes para exibição, para as telas da agenda não precisarem de consultas extras.
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
-    # Lets the front desk call or message the customer from the agenda.
+    # Permite à recepção ligar ou mandar mensagem ao cliente direto da agenda.
     customer_phone = serializers.CharField(source="customer.phone", read_only=True)
     professional_name = serializers.CharField(source="professional.name", read_only=True)
     service_name = serializers.CharField(source="service.name", read_only=True)
@@ -258,8 +245,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
         if instance is not None and instance.status not in (AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED):
             raise serializers.ValidationError("Agendamentos concluídos, cancelados ou faltas não podem ser alterados.")
 
-        # Re-check the slot only when something that affects it changes, so
-        # editing notes doesn't fail after working hours were changed.
+        # Reconfere o horário só quando muda algo que o afeta, para editar as observações
+        # não falhar depois que o expediente mudou.
         if instance is None or {"starts_at", "professional", "service"} & attrs.keys():
             service = attrs.get("service", getattr(instance, "service", None))
             attrs["ends_at"] = check_slot(
@@ -282,10 +269,10 @@ class AppointmentViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Agenda. No delete: use the `cancel` action so the history is kept.
+    """Agenda. Sem exclusão: use a ação `cancel`, para o histórico ficar guardado.
 
-    Filters: `date_from` / `date_to` (AAAA-MM-DD, inclusive, tenant timezone),
-    `professional`, `customer`, `status`; `ordering=-starts_at` for newest first.
+    Filtros: `date_from` / `date_to` (AAAA-MM-DD, inclusivos, no fuso da empresa),
+    `professional`, `customer`, `status`; `ordering=-starts_at` para os mais recentes primeiro.
     """
 
     queryset = Appointment.objects.select_related("customer", "professional", "service")
@@ -295,11 +282,11 @@ class AppointmentViewSet(
     def get_queryset(self):
         queryset = super().get_queryset()
         request = self.request
-        tz = request.tenant.tzinfo
-        if date_from := date_param(request, "date_from"):
-            queryset = queryset.filter(starts_at__gte=datetime.combine(date_from, time.min, tzinfo=tz))
-        if date_to := date_param(request, "date_to"):
-            queryset = queryset.filter(starts_at__lt=datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz))
+        start, end = requested_period(request)
+        if start:
+            queryset = queryset.filter(starts_at__gte=start)
+        if end:
+            queryset = queryset.filter(starts_at__lt=end)
         if professional := uuid_param(request, "professional"):
             queryset = queryset.filter(professional_id=professional)
         if customer := uuid_param(request, "customer"):
@@ -319,7 +306,9 @@ class AppointmentViewSet(
             serializer.save()
 
     def _transition(self, status, reason=""):
-        appointment = self.get_object()
+        # Trava a linha até o fim da requisição (ATOMIC_REQUESTS): duas mudanças de situação
+        # simultâneas no mesmo horário não podem ambas partir da situação antiga.
+        appointment = Appointment.objects.select_for_update().get(pk=self.get_object().pk)
         previous = appointment.status
         appointment.transition_to(status, reason=reason)
         appointment.save()
@@ -349,7 +338,7 @@ class AppointmentViewSet(
 
 
 def _service_and_professionals(request):
-    """The active `service` and the professionals to search (all, or `professional`)."""
+    """O `service` ativo e os profissionais a consultar (todos, ou só `professional`)."""
     service_id = uuid_param(request, "service")
     if service_id is None:
         raise ValidationError({"service": "Obrigatório."})
@@ -363,9 +352,9 @@ def _service_and_professionals(request):
 
 
 class AvailabilityView(TenantAPIMixin, APIView):
-    """Free slots: `?service=<id>&date=AAAA-MM-DD[&professional=<id>][&exclude=<appointment id>]`.
+    """Horários livres: `?service=<id>&date=AAAA-MM-DD[&professional=<id>][&exclude=<id do horário>]`.
 
-    `exclude` lets a reschedule offer times overlapping the appointment being moved.
+    `exclude` permite que a remarcação ofereça horários que encostam no próprio horário movido.
     """
 
     tenant_permissions = {"read": VIEW}
@@ -385,10 +374,10 @@ class AvailabilityView(TenantAPIMixin, APIView):
 
 
 class NextSlotView(TenantAPIMixin, APIView):
-    """Earliest free slot: `?service=<id>[&from=AAAA-MM-DD][&professional=<id>]`.
+    """Primeiro horário livre: `?service=<id>[&from=AAAA-MM-DD][&professional=<id>]`.
 
-    Looks up to `NEXT_SLOT_SEARCH_DAYS` days ahead from `from` (default: today in the
-    tenant's timezone). Answers `{"slot": null}` when nothing is free in that range.
+    Procura até `NEXT_SLOT_SEARCH_DAYS` dias a partir de `from` (padrão: hoje, no fuso da
+    empresa). Responde `{"slot": null}` quando não há nada livre nesse período.
     """
 
     tenant_permissions = {"read": VIEW}

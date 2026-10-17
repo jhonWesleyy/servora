@@ -1,31 +1,28 @@
+/**
+ * Dados das telas de configuração: catálogo, profissionais, expediente,
+ * bloqueios, empresa e equipe. Cada alteração recarrega também o que a agenda
+ * deriva dela (por isso `availability` é sempre invalidada junto).
+ */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
-import { useTenant } from '@/lib/tenant'
+import { useInvalidateTenantData, useTenantKey } from '@/lib/tenantQuery'
 import type { Invitation, Member, Page, Professional, Role, Service, Tenant, TimeOff } from '@/lib/types'
 
 const ALL = { page_size: 500 }
 
-function useTenantKey() {
-  return useTenant().membership?.tenant_id
-}
-
-/** After a settings change, refresh everything the agenda derives from it. */
+/** Invalida `groups` e a disponibilidade da agenda, que depende de quase tudo aqui. */
 function useInvalidate(...groups: string[]) {
-  const queryClient = useQueryClient()
-  const tenantId = useTenantKey()
-  return () =>
-    Promise.all(
-      [...groups, 'availability'].map((group) => queryClient.invalidateQueries({ queryKey: [tenantId, group] })),
-    )
+  const invalidate = useInvalidateTenantData()
+  return () => invalidate(...groups, 'availability')
 }
 
-// --- Services --------------------------------------------------------------
+// --- Serviços --------------------------------------------------------------
 
-/** All services, including inactive ones (the agenda's useServices hides those). */
+/** Todos os serviços, inclusive inativos (o `useServices` da agenda esconde esses). */
 export function useAllServices() {
   return useQuery({
-    queryKey: [useTenantKey(), 'services'],
+    queryKey: useTenantKey('services'),
     queryFn: async () => (await api<Page<Service>>('/scheduling/services/', { query: ALL })).results,
   })
 }
@@ -43,11 +40,11 @@ export function useSaveService() {
   })
 }
 
-// --- Professionals and their week ------------------------------------------
+// --- Profissionais e expediente da semana ------------------------------------------
 
 export function useAllProfessionals() {
   return useQuery({
-    queryKey: [useTenantKey(), 'professionals'],
+    queryKey: useTenantKey('professionals'),
     queryFn: async () => (await api<Page<Professional>>('/scheduling/professionals/', { query: ALL })).results,
   })
 }
@@ -73,7 +70,7 @@ export interface WeekInterval {
 
 export function useProfessionalWeek(professionalId: string) {
   return useQuery({
-    queryKey: [useTenantKey(), 'working-hours', professionalId],
+    queryKey: useTenantKey('working-hours', professionalId),
     queryFn: () => api<WeekInterval[]>(`/scheduling/professionals/${professionalId}/working-hours/`),
   })
 }
@@ -90,11 +87,11 @@ export function useSaveWeek(professionalId: string) {
   })
 }
 
-// --- Time off -------------------------------------------------------------
+// --- Folgas e bloqueios -------------------------------------------------------------
 
 export function useUpcomingTimeOff(fromDay: string) {
   return useQuery({
-    queryKey: [useTenantKey(), 'time-off', 'from', fromDay],
+    queryKey: useTenantKey('time-off', 'from', fromDay),
     queryFn: async () =>
       (await api<Page<TimeOff>>('/scheduling/time-off/', { query: { date_from: fromDay, ...ALL } })).results,
   })
@@ -116,7 +113,7 @@ export function useDeleteTimeOff() {
   })
 }
 
-// --- Company ----------------------------------------------------------------
+// --- Empresa ----------------------------------------------------------------
 
 export function useSaveTenant() {
   const queryClient = useQueryClient()
@@ -127,11 +124,11 @@ export function useSaveTenant() {
   })
 }
 
-// --- Team -------------------------------------------------------------------
+// --- Equipe e convites -------------------------------------------------------------------
 
 export function useMembers(enabled = true) {
   return useQuery({
-    queryKey: [useTenantKey(), 'members'],
+    queryKey: useTenantKey('members'),
     queryFn: async () => (await api<Page<Member>>('/members/', { query: ALL })).results,
     enabled,
   })
@@ -148,12 +145,12 @@ export function useSaveMember() {
 
 export function useInvitations() {
   return useQuery({
-    queryKey: [useTenantKey(), 'invitations'],
+    queryKey: useTenantKey('invitations'),
     queryFn: async () => (await api<Page<Invitation>>('/invitations/', { query: ALL })).results,
   })
 }
 
-/** The answer carries the one-time `token` for the link; the API never shows it again. */
+/** A resposta traz o `token` do link uma única vez; a API nunca o mostra de novo. */
 export type CreatedInvitation = Invitation & { token: string }
 
 export function useCreateInvitation() {
@@ -181,6 +178,7 @@ export function useRevokeInvitation() {
   })
 }
 
+/** Link público de aceite (`/convite/:token`) a partir do token devolvido na criação. */
 export function invitationLink(token: string) {
   return `${window.location.origin}/convite/${token}`
 }

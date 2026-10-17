@@ -11,6 +11,7 @@ export function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** Valor em reais: 1234.5 → "R$ 1.234,50". */
 export function formatMoney(value: string | number) {
   return brl.format(Number(value))
 }

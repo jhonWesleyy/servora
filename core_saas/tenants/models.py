@@ -25,12 +25,12 @@ def validate_timezone(value):
 
 
 class Tenant(BaseModel):
-    """A customer company. Every business row belongs to exactly one tenant."""
+    """Uma empresa cliente. Todo registro de negócio pertence a exatamente uma empresa."""
 
     name = models.CharField(max_length=150)
     slug = models.SlugField(max_length=80, unique=True)
     niche = models.CharField(max_length=20, choices=Niche.choices, default=Niche.BARBERSHOP)
-    # Working hours and availability are interpreted in this zone.
+    # Expediente e disponibilidade são interpretados neste fuso.
     timezone = models.CharField(max_length=64, default="America/Sao_Paulo", validators=[validate_timezone])
     is_active = models.BooleanField(default=True)
     settings = models.JSONField(default=dict, blank=True)
@@ -47,7 +47,7 @@ class Tenant(BaseModel):
 
 
 class TenantSequence(models.Model):
-    """Per-tenant counters for human-facing numbers (quote #12, work order #34)."""
+    """Contadores por empresa para os números que as pessoas veem (orçamento #12, OS #34)."""
 
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="+")
     key = models.CharField(max_length=50)

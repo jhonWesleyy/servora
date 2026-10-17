@@ -25,7 +25,7 @@ async def receive_webhook(
     session: SessionDep,
     core: CoreDep,
 ):
-    # The tenant comes from the account behind the URL key, never from the payload.
+    # A empresa vem da conta por trás da chave na URL, nunca do payload.
     account = await session.scalar(
         select(ChannelAccount).where(ChannelAccount.webhook_key == webhook_key, ChannelAccount.is_active)
     )

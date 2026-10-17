@@ -7,14 +7,13 @@ import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { ErrorMessage } from '@/components/ui/feedback'
 import { Textarea } from '@/components/ui/input'
-import { ApiError } from '@/lib/api'
+import { Pill } from '@/components/ui/pill'
+import { describeError } from '@/lib/api'
 import type { LineItem } from '@/lib/types'
 import { formatMoney } from '@/lib/utils'
 
-export const failure = (exception: unknown) =>
-  exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.'
 
-/** Ends `text` with a period unless it already has one ("30 de out." keeps a single dot). */
+/** Termina `text` com ponto, a não ser que já termine ("30 de out." fica com um ponto só). */
 export const sentence = (text: string) => (text.endsWith('.') ? text : `${text}.`)
 
 export function BackLink({ to, children }: { to: string; children: ReactNode }) {
@@ -27,12 +26,12 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
 }
 
 export function StatusPill({ status }: { status: { label: string; pill: string } }) {
-  return <span className={`rounded px-1.5 py-0.5 text-[12px] font-medium ${status.pill}`}>{status.label}</span>
+  return <Pill className={status.pill}>{status.label}</Pill>
 }
 
 const quantity = (value: string) => value.replace(/\.00$/, '').replace('.', ',')
 
-/** Read-only items, totals and notes (documents that can no longer be edited, or roles that can't edit). */
+/** Itens, totais e observações só para leitura (documento que não pode mais ser editado, ou papel sem permissão). */
 export function DocumentSummary({
   items,
   subtotal,
@@ -120,7 +119,7 @@ export function DocumentSummary({
   )
 }
 
-/** Confirms an action, optionally asking for a short text (rejection reason, cancel note). */
+/** Confirma uma ação, pedindo opcionalmente um texto curto (motivo da recusa, observação). */
 export function ConfirmDialog({
   title,
   description,
@@ -152,7 +151,7 @@ export function ConfirmDialog({
           setBusy(true)
           setError(null)
           onConfirm(text.trim())
-            .then(onClose, (exception: unknown) => setError(failure(exception)))
+            .then(onClose, (exception: unknown) => setError(describeError(exception)))
             .finally(() => setBusy(false))
         }}
       >

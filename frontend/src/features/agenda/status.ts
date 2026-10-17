@@ -10,7 +10,7 @@ export const STATUS_LABELS: Record<AppointmentStatus, string> = {
   no_show: 'Não compareceu',
 }
 
-/** Block styles on the agenda grid: the left stripe carries the status color. */
+/** Estilos dos blocos na grade: a faixa à esquerda leva a cor da situação. */
 export const STATUS_STYLES: Record<AppointmentStatus, string> = {
   scheduled: 'bg-surface border-rule-strong before:bg-brand-fg',
   confirmed: 'bg-confirmed-soft border-confirmed/30 before:bg-confirmed',
@@ -27,11 +27,12 @@ export const PILL_STYLES: Record<AppointmentStatus, string> = {
   cancelled: 'bg-ink/5 text-graphite',
 }
 
+/** Agendado ou confirmado: o horário ainda pode mudar de situação. */
 export function isOpen(status: AppointmentStatus) {
   return status === 'scheduled' || status === 'confirmed'
 }
 
-/** Icons on agenda blocks, so status never depends on color alone. */
+/** Ícones nos blocos, para a situação nunca depender só da cor. */
 export const STATUS_ICONS: Partial<Record<AppointmentStatus, LucideIcon>> = {
   confirmed: Check,
   completed: CheckCheck,

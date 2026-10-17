@@ -1,17 +1,19 @@
 import type { ReactNode } from 'react'
 
 import { useTenant } from '@/lib/tenant'
+import { EmptyState } from '@/components/ui/feedback'
 
-/** Route guard for the UI only; the API checks the same permission code on every call. */
+/** Guarda de rota só para a interface; a API confere o mesmo código de permissão em toda chamada. */
 export function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
   const { can } = useTenant()
   return can(permission) ? children : <NoAccess />
 }
 
+/** Aviso de acesso negado, no lugar da tela que o papel não pode abrir. */
 export function NoAccess() {
   return (
-    <p className="rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-8 text-center text-sm text-graphite">
+    <EmptyState>
       Seu papel nesta empresa não permite abrir esta tela. Fale com o proprietário ou um administrador.
-    </p>
+    </EmptyState>
   )
 }

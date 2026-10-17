@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { api, onSessionEnded, refreshAccessToken, setAccessToken, setTenantId } from './api'
 import type { Me } from './types'
 
 type AuthState =
   | { status: 'loading'; me: null }
-  /** `expired`: the session ended on its own (refresh failed), not by logging out. */
+  /** `expired`: a sessão acabou sozinha (a renovação falhou), não por "Sair". */
   | { status: 'anonymous'; me: null; reason?: 'expired' }
   | { status: 'authenticated'; me: Me }
 
@@ -14,12 +14,13 @@ interface AuthContextValue {
   state: AuthState
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
-  /** Accepts an invitation link and logs in as that person; resolves to the tenant joined. */
+  /** Aceita um convite e entra como a pessoa convidada; devolve o id da empresa em que ela entrou. */
   acceptInvitation: (token: string, body: { full_name?: string; password: string }) => Promise<string>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/** Estado da sessão (carregando, anônimo ou autenticado) e as ações de entrar, sair e aceitar convite. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [state, setState] = useState<AuthState>({ status: 'loading', me: null })
@@ -34,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   )
 
-  // On page load the access token is gone (memory only); the refresh cookie restores the session.
+  // Ao abrir a página o access token não existe (só vive em memória); o cookie de refresh restaura a sessão.
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -72,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         `/auth/invitations/${encodeURIComponent(token)}/accept/`,
         { method: 'POST', body, retryOnUnauthorized: false },
       )
-      // Whoever was logged in on this browser before is replaced by the invited person.
+      // Quem estava conectado neste navegador é substituído pela pessoa convidada.
       queryClient.clear()
       setAccessToken(access)
       const me = await api<Me>('/me/')
@@ -90,11 +91,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [endSession])
 
-  return <AuthContext value={{ state, login, logout, acceptInvitation }}>{children}</AuthContext>
+  // Valor memorizado: sem isso, cada renderização daqui renderizaria de novo todas as telas que usam `useAuth`.
+  const value = useMemo(() => ({ state, login, logout, acceptInvitation }), [state, login, logout, acceptInvitation])
+  return <AuthContext value={value}>{children}</AuthContext>
 }
 
 export function useAuth() {
   const context = useContext(AuthContext)
-  if (!context) throw new Error('useAuth must be used inside <AuthProvider>')
+  if (!context) throw new Error('useAuth precisa estar dentro de <AuthProvider>')
   return context
 }

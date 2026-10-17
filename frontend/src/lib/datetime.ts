@@ -1,7 +1,7 @@
 /**
- * Date helpers. Agenda times are shown in the tenant's timezone (Tenant.timezone),
- * not the browser's, so a receptionist in another zone still sees the shop's day.
- * Calendar days travel as "YYYY-MM-DD" strings, the format the API filters use.
+ * Datas e horas. Os horários aparecem no fuso da empresa (Tenant.timezone), não no
+ * do navegador: quem acessa de outro fuso continua vendo o dia do estabelecimento.
+ * Dias trafegam como "AAAA-MM-DD", o formato dos filtros da API.
  */
 import { addDays, format, parseISO } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -20,17 +20,17 @@ function parts(date: Date, timeZone: string) {
   return { day: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')), minute: Number(get('minute')) }
 }
 
-/** Today's calendar day in `timeZone`, as YYYY-MM-DD. */
+/** O dia de hoje em `timeZone`, como AAAA-MM-DD. */
 export function todayIn(timeZone: string, now: Date = new Date()) {
   return parts(now, timeZone).day
 }
 
-/** Calendar day (YYYY-MM-DD) of an instant, in `timeZone`. */
+/** O dia (AAAA-MM-DD) de um instante, em `timeZone`. */
 export function dayOf(iso: string, timeZone: string) {
   return parts(new Date(iso), timeZone).day
 }
 
-/** Minutes since local midnight in `timeZone` (e.g. 09:30 → 570). */
+/** Minutos desde a meia-noite local em `timeZone` (ex.: 09:30 → 570). */
 export function minutesOfDay(value: string | Date, timeZone: string) {
   const { hour, minute } = parts(typeof value === 'string' ? new Date(value) : value, timeZone)
   return hour * 60 + minute
@@ -60,25 +60,25 @@ export function isValidDay(value: string | null): value is string {
 }
 
 /**
- * The instant when the wall clock reads `day` `time` in `timeZone`, as ISO (UTC).
- * Used for inputs typed in the business's local time (e.g. time off).
+ * O instante em que o relógio local marca `day` `time` em `timeZone`, em ISO (UTC).
+ * Usado para horários digitados no horário da empresa (ex.: bloqueios).
  */
 export function zonedInstant(day: string, time: string, timeZone: string) {
   const [year, month, date] = day.split('-').map(Number)
   const [hour, minute] = time.split(':').map(Number)
   const wall = Date.UTC(year, month - 1, date, hour, minute)
-  // Offset of the zone at a given instant, in ms (wall clock minus UTC).
+  // Diferença do fuso num instante, em ms (relógio local menos UTC).
   const offsetAt = (instant: number) => {
     const { day: d, hour: h, minute: m } = parts(new Date(instant), timeZone)
     const [y, mo, da] = d.split('-').map(Number)
     return Date.UTC(y, mo - 1, da, h, m) - instant
   }
   let instant = wall - offsetAt(wall)
-  instant = wall - offsetAt(instant) // second pass settles DST transitions
+  instant = wall - offsetAt(instant) // a segunda passada acerta as mudanças de horário de verão
   return new Date(instant).toISOString()
 }
 
-/** "12 de out." in `timeZone`, with the year when it isn't the current one: "12 de out. de 2025". */
+/** "12 de out." em `timeZone`, com o ano quando não é o atual: "12 de out. de 2025". */
 export function formatDateShort(iso: string, timeZone: string, now: Date = new Date()) {
   const sameYear = todayIn(timeZone, now).slice(0, 4) === dayOf(iso, timeZone).slice(0, 4)
   return new Intl.DateTimeFormat('pt-BR', {
@@ -89,7 +89,7 @@ export function formatDateShort(iso: string, timeZone: string, now: Date = new D
   }).format(new Date(iso))
 }
 
-/** "13 a 19 de outubro", "29 de setembro a 5 de outubro", with years only when they differ. */
+/** "13 a 19 de outubro", "29 de setembro a 5 de outubro"; o ano só aparece quando muda. */
 export function formatDayRange(first: string, last: string) {
   const a = parseISO(first)
   const b = parseISO(last)
@@ -99,4 +99,18 @@ export function formatDayRange(first: string, last: string) {
   if (sameMonth) return `${format(a, 'd')} a ${end}`
   if (sameYear) return `${format(a, "d 'de' MMMM", { locale: ptBR })} a ${end}`
   return `${format(a, "d 'de' MMMM 'de' yyyy", { locale: ptBR })} a ${format(b, "d 'de' MMMM 'de' yyyy", { locale: ptBR })}`
+}
+
+/**
+ * Um dia sem horário (validade, previsão), como "30 de out." ou "30 de out. de 2025".
+ * Formatado em UTC de propósito: a data não tem fuso, então não pode "virar" de dia.
+ */
+export function formatDayShort(day: string, now: Date = new Date()) {
+  const sameYear = day.slice(0, 4) === String(now.getFullYear())
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+    year: sameYear ? undefined : 'numeric',
+  }).format(new Date(`${day}T00:00:00Z`))
 }

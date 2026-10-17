@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
-import { ErrorMessage } from '@/components/ui/feedback'
+import { EmptyState, ErrorMessage } from '@/components/ui/feedback'
 import { Input, Select } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
-import { ApiError } from '@/lib/api'
+import { describeError } from '@/lib/api'
 import { dayOf, formatDayLong, formatTime, shiftDay, todayIn, zonedInstant } from '@/lib/datetime'
 import { useCurrentTenant } from '@/lib/tenant'
 import type { TimeOff } from '@/lib/types'
@@ -16,6 +16,7 @@ import { capitalize } from '@/lib/utils'
 import { useAllProfessionals, useCreateTimeOff, useDeleteTimeOff, useUpcomingTimeOff } from './api'
 import { ListSkeleton } from './SettingsList'
 
+/** Folgas e bloqueios futuros, por profissional. */
 export function TimeOffPage() {
   const { tenant, terms } = useCurrentTenant()
   const timeZone = tenant.timezone
@@ -52,7 +53,7 @@ export function TimeOffPage() {
     } catch (exception) {
       toast({
         tone: 'error',
-        message: exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.',
+        message: describeError(exception),
       })
     }
   }
@@ -80,9 +81,9 @@ export function TimeOffPage() {
         ) : timeOff.isError ? (
           <ErrorMessage>Não foi possível carregar os bloqueios. Recarregue a página.</ErrorMessage>
         ) : blocks.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-8 text-center text-sm text-graphite">
+          <EmptyState>
             Nenhuma folga ou bloqueio a partir de hoje.
-          </p>
+          </EmptyState>
         ) : (
           <ul className="divide-y divide-rule rounded-lg border border-rule bg-surface">
             {blocks.map((block) => (
@@ -128,7 +129,7 @@ function NewTimeOffDialog({ onClose }: { onClose: () => void }) {
 
   const submit = async () => {
     setError(null)
-    // Whole days run from midnight of the first day to midnight after the last one.
+    // Dias inteiros vão da meia-noite do primeiro dia à meia-noite depois do último.
     const startsAt = zonedInstant(startDay, allDay ? '00:00' : startTime, timeZone)
     const endsAt = allDay ? zonedInstant(shiftDay(endDay, 1), '00:00', timeZone) : zonedInstant(endDay, endTime, timeZone)
     if (endsAt <= startsAt) return setError('O fim precisa ser depois do início.')
@@ -137,7 +138,7 @@ function NewTimeOffDialog({ onClose }: { onClose: () => void }) {
       toast({ message: 'Bloqueio criado. Esses horários não aparecem mais como livres.' })
       onClose()
     } catch (exception) {
-      setError(exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.')
+      setError(describeError(exception))
     }
   }
 

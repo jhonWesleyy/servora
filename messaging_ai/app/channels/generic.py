@@ -1,4 +1,4 @@
-"""Our own webhook format, for the internal chat and local development.
+"""Formato próprio de webhook, para o chat interno e o desenvolvimento local.
 
 POST /webhooks/<webhook_key>
 X-Signature: sha256=<hex HMAC-SHA256 of the raw body with the account secret>

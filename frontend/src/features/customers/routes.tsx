@@ -1,4 +1,4 @@
-/** Customer screens, loaded as one chunk and guarded by the permission the API requires. */
+/** Telas de clientes, num pacote carregado sob demanda e protegidas pela permissão que a API exige. */
 import { RequirePermission } from '@/components/RequirePermission'
 
 import { CustomerPage } from './CustomerPage'

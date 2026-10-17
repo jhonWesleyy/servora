@@ -1,16 +1,17 @@
-"""Booking rules for the agenda.
+"""Regras de agendamento.
 
-`check_slot` is the single source of truth for whether an appointment fits; the
-database exclusion constraint on `Appointment` backs it up against races.
+`check_slot` é a única fonte da verdade sobre se um horário cabe; a restrição de
+exclusão do banco em `Appointment` garante isso também em requisições simultâneas.
 """
 
 from contextlib import contextmanager
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from common.dates import start_of_day
 from scheduling.models import RELEASED_STATUSES, Appointment, TimeOff
 
 SLOT_STEP = timedelta(minutes=15)
@@ -18,7 +19,7 @@ SLOT_TAKEN = "Horário já ocupado para este profissional."
 
 
 def working_windows(professional, day, tz):
-    """The professional's working intervals on `day`, as aware datetimes."""
+    """Os intervalos de trabalho do profissional em `day`, como datetimes com fuso."""
     return [
         (datetime.combine(day, wh.start_time, tzinfo=tz), datetime.combine(day, wh.end_time, tzinfo=tz))
         for wh in professional.working_hours.filter(weekday=day.weekday())
@@ -30,7 +31,7 @@ def _overlapping(queryset, starts_at, ends_at):
 
 
 def check_slot(*, tenant, professional, service, starts_at, exclude=None):
-    """Validate that `service` can be booked with `professional` at `starts_at`. Returns `ends_at`."""
+    """Valida se `service` pode ser agendado com `professional` em `starts_at`. Devolve `ends_at`."""
     if not professional.is_active:
         raise ValidationError({"professional": "Profissional inativo."})
     if not service.is_active:
@@ -57,7 +58,7 @@ def check_slot(*, tenant, professional, service, starts_at, exclude=None):
 
 @contextmanager
 def booking_conflict_guard():
-    """Turn a lost race on the no-overlap constraint into a validation error."""
+    """Transforma a perda de uma corrida na restrição de sobreposição em erro de validação."""
     try:
         with transaction.atomic():
             yield
@@ -68,13 +69,13 @@ def booking_conflict_guard():
 
 
 def available_slots(*, tenant, service, day, professionals, exclude=None):
-    """Free start times on `day` for `service`, per professional, in `SLOT_STEP` increments.
+    """Inícios livres em `day` para `service`, por profissional, de `SLOT_STEP` em `SLOT_STEP`.
 
-    `exclude` is an appointment id treated as free (the one being rescheduled).
+    `exclude` é o id de um horário tratado como livre (o que está sendo remarcado).
     """
     tz = tenant.tzinfo
     duration = timedelta(minutes=service.duration_minutes)
-    day_start = datetime.combine(day, time.min, tzinfo=tz)
+    day_start = start_of_day(day, tz)
     day_end = day_start + timedelta(days=1)
     now = timezone.now()
 
@@ -108,7 +109,7 @@ NEXT_SLOT_SEARCH_DAYS = 60
 
 
 def next_slot(*, tenant, service, from_day, professionals, days=NEXT_SLOT_SEARCH_DAYS):
-    """Earliest free slot from `from_day` on, looking at most `days` days ahead (None if none)."""
+    """Primeiro horário livre a partir de `from_day`, olhando no máximo `days` dias à frente (None se não houver)."""
     if not professionals.filter(is_active=True, services=service).exists():
         return None
     for offset in range(days):

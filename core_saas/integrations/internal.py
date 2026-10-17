@@ -1,9 +1,9 @@
-"""Internal API for other AtendePro services (`/internal/v1/`).
+"""API interna para os outros serviços do AtendePro (`/internal/v1/`).
 
-Callers are trusted services, authenticated by a shared token
-(`INTERNAL_SERVICE_TOKEN`). They pass the tenant explicitly because they have
-already resolved it server-side (e.g. Messaging resolves it from the channel
-account behind a webhook URL). Never expose these routes publicly.
+Quem chama são serviços confiáveis, autenticados por um token compartilhado
+(`INTERNAL_SERVICE_TOKEN`). Eles informam a empresa explicitamente porque já a
+resolveram no servidor (ex.: o Messaging a descobre pela conta de canal por trás da
+URL do webhook). Nunca exponha estas rotas publicamente.
 """
 
 import hmac
@@ -52,7 +52,7 @@ class ResolveCustomerSerializer(serializers.Serializer):
 
 
 class ResolveCustomerView(InternalAPIView):
-    """Find the tenant's customer by phone, or create a lead (`lead.created_from_conversation`).
+    """Encontra o cliente da empresa pelo telefone ou cria um lead (`lead.created_from_conversation`).
 
     `{"tenant_id", "phone", "name", "channel"}` → `{"customer_id", "created", "status"}`
     """

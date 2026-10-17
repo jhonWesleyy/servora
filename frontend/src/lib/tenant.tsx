@@ -1,6 +1,6 @@
 /**
- * Current company (tenant). The id travels as `X-Tenant-ID`; the server only
- * accepts it for the user's active memberships, so storing it locally is safe.
+ * Empresa atual (tenant). O id vai no cabeçalho `X-Tenant-ID`; o servidor só o
+ * aceita para vínculos ativos do usuário, então guardá-lo no navegador é seguro.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -20,7 +20,7 @@ interface TenantContextValue {
   terms: Terms
   select: (tenantId: string) => void
   clear: () => void
-  /** Hide what the user can't do; the API enforces it regardless. */
+  /** Para esconder o que o papel não permite; a API confere de qualquer jeito. */
   can: (permission: string) => boolean
 }
 
@@ -39,22 +39,23 @@ function writeStored(value: string | null) {
     if (value) localStorage.setItem(STORAGE_KEY, value)
     else localStorage.removeItem(STORAGE_KEY)
   } catch {
-    // Private mode / blocked storage: the choice just won't survive a reload.
+    // Modo privado ou armazenamento bloqueado: a escolha só não sobrevive a um recarregamento.
   }
 }
 
+/** Empresa escolhida, seus dados (nome, fuso, cor), vocabulário do segmento e permissões do papel. */
 export function TenantProvider({ children }: { children: ReactNode }) {
   const { state } = useAuth()
   const queryClient = useQueryClient()
   const memberships = useMemo(() => state.me?.memberships ?? [], [state.me])
   const [selectedId, setSelectedId] = useState<string | null>(readStored)
 
-  // A stored id is only honored if it is still one of the user's memberships;
-  // with a single membership there is nothing to choose.
+  // O id guardado só vale se ainda for um dos vínculos do usuário;
+  // com um vínculo só, não há o que escolher.
   const membership =
     memberships.find((m) => m.tenant_id === selectedId) ?? (memberships.length === 1 ? memberships[0] : null)
   const tenantId = membership?.tenant_id ?? null
-  // Set during render (idempotent) so child queries, which run in effects, already send the header.
+  // Definido durante a renderização (idempotente) para que as consultas filhas, que rodam em efeitos, já enviem o cabeçalho.
   setTenantId(tenantId)
 
   const { data: tenant } = useQuery({
@@ -71,7 +72,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
   const select = useCallback(
     (id: string) => {
-      // Never let one company's cached data show up under another.
+      // Nunca deixar dados em cache de uma empresa aparecerem em outra.
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'tenant' })
       writeStored(id)
       setSelectedId(id)
@@ -105,7 +106,7 @@ export function useTenant() {
   return context
 }
 
-/** For screens rendered only after a tenant is loaded (inside <RequireTenant>). */
+/** Para telas que só renderizam com a empresa carregada (dentro de <RequireTenant>). */
 export function useCurrentTenant() {
   const { tenant, membership, terms } = useTenant()
   if (!tenant || !membership) throw new Error('useCurrentTenant used before a tenant was loaded')

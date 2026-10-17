@@ -9,17 +9,17 @@ from app.db import Base, TimestampMixin
 
 
 class Channel(StrEnum):
-    # Our own JSON format: internal chat and local development.
+    # Formato JSON próprio: chat interno e desenvolvimento local.
     GENERIC = "generic"
     WHATSAPP = "whatsapp"
     INSTAGRAM = "instagram"
 
 
 class ChannelAccount(TimestampMixin, Base):
-    """A tenant's connection to a channel (e.g. one WhatsApp number).
+    """A conexão de uma empresa com um canal (ex.: um número de WhatsApp).
 
-    This is how webhooks resolve the tenant: the URL carries `webhook_key`,
-    the account carries `tenant_id`. The payload never decides the tenant.
+    É assim que os webhooks descobrem a empresa: a URL traz `webhook_key` e a conta
+    traz `tenant_id`. O payload nunca decide a empresa.
     """
 
     __tablename__ = "channel_accounts"
@@ -28,7 +28,7 @@ class ChannelAccount(TimestampMixin, Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(index=True)
     channel: Mapped[str] = mapped_column(String(20))
     name: Mapped[str] = mapped_column(String(100))
-    # Provider-side identifier (phone number id, IG account id...).
+    # Identificador no provedor (id do número, id da conta do Instagram...).
     external_account_id: Mapped[str | None] = mapped_column(String(100))
     webhook_key: Mapped[str] = mapped_column(String(64), unique=True)
     webhook_secret: Mapped[str] = mapped_column(EncryptedString(255))

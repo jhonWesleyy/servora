@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 export const fieldClasses =
   'w-full rounded-md border border-rule-strong bg-surface px-3 text-sm text-ink placeholder:text-graphite/70 aria-invalid:border-danger disabled:opacity-60'
 
+/** Campos de formulário com o mesmo visual; `aria-invalid` pinta a borda de erro. */
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(fieldClasses, 'h-9', className)} {...props} />
 }

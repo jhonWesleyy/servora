@@ -2,7 +2,7 @@ import { formatTime } from '@/lib/datetime'
 import type { Professional, Slot } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-/** Free start times as toggle chips, grouped by professional when none is chosen. */
+/** Inícios livres como botões de escolha, agrupados por profissional quando nenhum foi escolhido. */
 export function SlotPicker({
   slots,
   selected,

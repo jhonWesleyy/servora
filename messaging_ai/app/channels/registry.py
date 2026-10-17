@@ -2,7 +2,7 @@ from app.channels.base import ChannelAdapter
 from app.channels.generic import GenericAdapter
 from app.channels.models import Channel
 
-# WhatsApp and Instagram adapters arrive in phase 3.
+# Os adaptadores de WhatsApp e Instagram chegam na fase 3.
 ADAPTERS: dict[str, ChannelAdapter] = {
     Channel.GENERIC: GenericAdapter(),
 }

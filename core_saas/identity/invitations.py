@@ -1,8 +1,8 @@
-"""Team invitations and the rules for who may change whose access.
+"""Convites da equipe e as regras de quem pode alterar o acesso de quem.
 
-Invites travel as a link the inviter shares by hand (WhatsApp, e-mail) until
-the platform sends e-mail itself. Holding the link is what proves the invite:
-keep tokens long, single-use and short-lived.
+O convite viaja como um link que quem convida compartilha à mão (WhatsApp, e-mail)
+até a plataforma enviar e-mail sozinha. Ter o link é o que prova o convite: por
+isso o token é longo, de uso único e de vida curta (ADR 0004).
 """
 
 import hashlib
@@ -25,14 +25,14 @@ def hash_token(token: str) -> str:
 
 
 def check_can_assign(actor: Membership, role: str) -> None:
-    """Only owners hand out or take away the owner role."""
+    """Só proprietários dão ou tiram o papel de proprietário."""
     if role == Role.OWNER and actor.role != Role.OWNER:
         raise ValidationError({"role": "Só o proprietário pode convidar ou promover outro proprietário."})
 
 
 def check_can_manage(actor: Membership, target: Membership) -> None:
-    """Nobody edits their own access (no self-lockout, and an owner always remains:
-    the owner making the change keeps their role). Owners are managed only by owners."""
+    """Ninguém altera o próprio acesso (sem se trancar para fora, e sempre resta um
+    proprietário: quem faz a mudança mantém o papel). Proprietários só são geridos por proprietários."""
     if target.pk == actor.pk:
         raise ValidationError("Você não pode alterar o seu próprio acesso. Peça a outro proprietário.")
     if target.role == Role.OWNER and actor.role != Role.OWNER:
@@ -41,7 +41,7 @@ def check_can_manage(actor: Membership, target: Membership) -> None:
 
 @transaction.atomic
 def create_invitation(*, actor: Membership, email: str, role: str) -> tuple[Invitation, str]:
-    """New invite (replacing any open one for the same e-mail). Returns it with the raw token."""
+    """Novo convite (substitui qualquer um em aberto para o mesmo e-mail). Devolve o convite e o token puro."""
     email = email.strip().lower()
     check_can_assign(actor, role)
     tenant = actor.tenant
@@ -49,8 +49,8 @@ def create_invitation(*, actor: Membership, email: str, role: str) -> tuple[Invi
     if existing is not None:
         if existing.is_active:
             raise ValidationError({"email": "Esta pessoa já faz parte da equipe."})
-        # Accepting reactivates this membership with the invited role, so the same rules as
-        # editing it apply (an admin can't bring back a former owner as someone else).
+        # Aceitar reativa este vínculo com o papel do convite, então valem as mesmas regras de
+        # editá-lo (um administrador não traz de volta um ex-proprietário com outro papel).
         check_can_manage(actor, existing)
     Invitation.objects.filter(tenant=tenant, email=email, accepted_at=None, revoked_at=None).update(
         revoked_at=timezone.now()
@@ -68,8 +68,8 @@ def create_invitation(*, actor: Membership, email: str, role: str) -> tuple[Invi
 
 
 def revoke_open_invitations(membership: Membership) -> int:
-    """After a member's role or access changes, cancel the pending links sent to them and
-    the ones they sent: neither may act on authority from before the change."""
+    """Depois que o papel ou o acesso de um membro muda, cancela os links pendentes enviados
+    a ele e os que ele enviou: nenhum pode agir com a autoridade de antes da mudança."""
     return (
         Invitation.objects.filter(tenant=membership.tenant, accepted_at=None, revoked_at=None)
         .filter(models.Q(email__iexact=membership.user.email) | models.Q(invited_by=membership.user))
@@ -78,7 +78,7 @@ def revoke_open_invitations(membership: Membership) -> int:
 
 
 def find_open_invitation(token: str) -> Invitation | None:
-    """The pending, unexpired invite for `token` in an active tenant, or None."""
+    """O convite pendente e dentro da validade para `token`, numa empresa ativa, ou None."""
     invitation = (
         Invitation.objects.select_related("tenant").filter(token_hash=hash_token(token), tenant__is_active=True).first()
     )
@@ -87,16 +87,16 @@ def find_open_invitation(token: str) -> Invitation | None:
 
 @transaction.atomic
 def accept_invitation(invitation: Invitation, user) -> Membership:
-    """Join the tenant (reactivating a former membership with the invited role)."""
+    """Entra na empresa (reativando um vínculo antigo com o papel do convite)."""
     invitation = Invitation.objects.select_for_update().get(pk=invitation.pk)
     if invitation.status != "pending":
         raise ValidationError(INVALID)
     membership = Membership.objects.select_for_update().filter(tenant=invitation.tenant, user=user).first()
-    # Re-check the inviter's authority now, not just when the link was made: they may have
-    # lost their role or access, or the person may have become an owner since.
+    # Reconfere a autoridade de quem convidou agora, não só quando o link foi criado: ele pode
+    # ter perdido papel ou acesso, ou a pessoa convidada pode ter virado proprietária.
     inviter = Membership.objects.filter(tenant=invitation.tenant, user=invitation.invited_by, is_active=True).first()
     try:
-        # Still allowed to invite at all (e.g. an admin demoted to staff is not).
+        # Ainda pode convidar (ex.: um administrador rebaixado a equipe não pode).
         if inviter is None or not role_has_permission(inviter.role, "members.manage"):
             raise ValidationError(INVALID)
         check_can_assign(inviter, invitation.role)
@@ -110,8 +110,8 @@ def accept_invitation(invitation: Invitation, user) -> Membership:
         membership.role = invitation.role
         membership.is_active = True
         membership.save(update_fields=["role", "is_active", "updated_at"])
-    # Already active (e.g. reactivated after the invite was sent): an invite never changes a
-    # current member's role; that goes through PATCH /members/ and its rules.
+    # Já ativo (ex.: reativado depois do convite): convite nunca muda o papel de um membro
+    # atual; isso passa por PATCH /members/ e suas regras.
     invitation.accepted_at = timezone.now()
     invitation.accepted_by = user
     invitation.save(update_fields=["accepted_at", "accepted_by", "updated_at"])

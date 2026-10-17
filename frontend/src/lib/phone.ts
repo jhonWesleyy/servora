@@ -1,4 +1,4 @@
-/** Phones arrive as digits with country code (crm.models.normalize_phone), e.g. 5511987654321. */
+/** Telefones chegam só com dígitos e código do país (crm.models.normalize_phone), ex.: 5511987654321. */
 
 /** 5511987654321 → (11) 98765-4321 */
 export function formatPhone(digits: string) {
@@ -11,7 +11,7 @@ export function telHref(digits: string) {
   return `tel:+${digits}`
 }
 
-/** Opens a WhatsApp chat (app or web) with the number; nothing is sent automatically. */
+/** Abre uma conversa no WhatsApp (app ou web) com o número; nada é enviado automaticamente. */
 export function whatsappHref(digits: string) {
   return `https://wa.me/${digits}`
 }

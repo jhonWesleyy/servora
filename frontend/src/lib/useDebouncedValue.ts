@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-/** `value`, updated only after it stops changing for `delay` ms (e.g. search as you type). */
+/** `value`, atualizado só depois de ficar `delay` ms sem mudar (ex.: busca enquanto digita). */
 export function useDebouncedValue<T>(value: T, delay = 300) {
   const [debounced, setDebounced] = useState(value)
   useEffect(() => {

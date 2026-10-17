@@ -19,15 +19,15 @@ import {
 import { STATUS_ICONS, STATUS_LABELS, STATUS_STYLES } from './status'
 import { useNowMinutes } from './useNowMinutes'
 
-// Breathing room above the first and below the last line, so the edge hour
-// labels (centered on their lines) are not cut by the scroll box.
+// Folga acima da primeira e abaixo da última linha, para que os rótulos das horas
+// das pontas (centralizados nas linhas) não sejam cortados pela área de rolagem.
 const EDGE_PADDING = 14 // px
-// A cell is clickable only if at least this much of it can still be booked
-// (the API offers start times every 15 minutes, never in the past).
+// Uma célula só é clicável se ao menos isto dela ainda puder ser agendado
+// (a API oferece inícios a cada 15 minutos, nunca no passado).
 const MIN_BOOKABLE_MINUTES = 15
-// Hour labels this close to the "now" marker are hidden so the two don't overlap.
+// Rótulos de hora muito perto da marca de "agora" somem para os dois não se sobreporem.
 const NOW_LABEL_CLEARANCE = 12
-// On today's agenda, open scrolled so "now" sits about an hour below the top.
+// Na agenda de hoje, abre rolada para o "agora" ficar cerca de uma hora abaixo do topo.
 const SCROLL_CONTEXT_MINUTES = 60
 
 interface AgendaGridProps {
@@ -37,19 +37,24 @@ interface AgendaGridProps {
   workingHours: WorkingHours[]
   timeOff: TimeOff[]
   timeZone: string
-  /** Where `day` sits relative to today in the tenant's timezone. */
+  /** Onde `day` fica em relação a hoje, no fuso da empresa. */
   when: 'past' | 'today' | 'future'
   onSelectAppointment: (appointment: Appointment) => void
   onSelectSlot: (professional: Professional, minutes: number) => void
 }
 
-/** Minutes of `day` covered by an instant range, clipped to that day (blocks may span midnight). */
+/** Minutos de `day` cobertos por um intervalo de instantes, cortado no dia (bloqueios podem passar da meia-noite). */
 function clipToDay(startsAt: string, endsAt: string, day: string, timeZone: string): Interval {
   const start = dayOf(startsAt, timeZone) < day ? 0 : minutesOfDay(startsAt, timeZone)
   const end = dayOf(endsAt, timeZone) > day ? 24 * 60 : minutesOfDay(endsAt, timeZone)
   return { start, end }
 }
 
+/**
+ * Grade do dia: uma coluna por profissional, linhas de horário e os horários
+ * marcados. Fora do expediente e bloqueios aparecem hachurados; só células com
+ * tempo livre de verdade são clicáveis para agendar.
+ */
 export function AgendaGrid({
   day,
   professionals,
@@ -62,7 +67,7 @@ export function AgendaGrid({
   onSelectSlot,
 }: AgendaGridProps) {
   const now = useNowMinutes(timeZone, when === 'today')
-  // Everything before this minute is in the past: shown dimmed and not bookable.
+  // Tudo antes deste minuto é passado: aparece esmaecido e não pode ser agendado.
   const pastUntil = when === 'past' ? 24 * 60 : (now ?? 0)
 
   const timed = useMemo(
@@ -74,7 +79,7 @@ export function AgendaGrid({
     [appointments, day, timeZone],
   )
 
-  // Per professional: when they work this weekday, which of that is blocked, and what is left to book.
+  // Por profissional: quando trabalha neste dia da semana, o que está bloqueado e o que sobra para agendar.
   const columns = useMemo(() => {
     const weekday = weekdayOf(day)
     return professionals.map((professional) => {
@@ -102,8 +107,8 @@ export function AgendaGrid({
   const showNow = now !== undefined && now >= range.start && now <= range.end
   const pastBand = { start: range.start, end: Math.min(pastUntil, range.end) }
 
-  // The parent remounts the grid per day (`key`), so this is read once per day:
-  // later "now" ticks must not yank the scroll away from where the user is.
+  // A página remonta a grade a cada dia (`key`), então isto é lido uma vez por dia:
+  // as atualizações do "agora" não podem arrancar a rolagem de onde o usuário está.
   const scrollRef = useRef<HTMLDivElement>(null)
   const [initialScrollTop] = useState(() =>
     showNow ? Math.max(0, top(now - SCROLL_CONTEXT_MINUTES) - EDGE_PADDING) : 0,
@@ -115,10 +120,10 @@ export function AgendaGrid({
   const gridColumns = `4.5rem repeat(${professionals.length}, minmax(10.5rem, 1fr))`
 
   return (
-    // Scrolls inside its own box so the names row and the hours column stay visible.
+    // Rola dentro da própria caixa para a linha de nomes e a coluna de horas ficarem visíveis.
     <div ref={scrollRef} className="max-h-[calc(100dvh-11rem)] overflow-auto rounded-lg border border-rule bg-surface">
       <div className="min-w-fit" style={{ display: 'grid', gridTemplateColumns: gridColumns }}>
-        {/* Header row. Stacking: corner 40 > names 30 > hours column 20 > blocks 10. */}
+        {/* Cabeçalho. Empilhamento: canto 40 > nomes 30 > coluna de horas 20 > blocos 10. */}
         <div className="sticky top-0 left-0 z-40 border-b border-rule bg-surface" />
         {columns.map(({ professional, windows }) => (
           <div
@@ -134,7 +139,7 @@ export function AgendaGrid({
           </div>
         ))}
 
-        {/* Time gutter: the hours are the one typographic accent of the screen */}
+        {/* Coluna de horas: as horas são o único destaque tipográfico da tela */}
         <div className="sticky left-0 z-20 bg-surface" style={{ height }} aria-hidden>
           {labels
             .filter((minutes) => !showNow || Math.abs(minutes - now) >= NOW_LABEL_CLEARANCE)
@@ -163,7 +168,7 @@ export function AgendaGrid({
           const open = subtract(bookable, [{ start: 0, end: pastUntil }])
           return (
             <div key={professional.id} className="relative border-l border-rule" style={{ height }}>
-              {/* Outside working hours: shaded, nothing to click. */}
+              {/* Fora do expediente: hachurado, nada para clicar. */}
               {closed.map((interval) => (
                 <div
                   key={`closed-${interval.start}`}
@@ -175,13 +180,13 @@ export function AgendaGrid({
               {pastBand.end > pastBand.start && (
                 <div
                   aria-hidden
-                  // The page background recedes in both themes (an ink tint would brighten in dark mode).
+                  // O fundo da página recua nos dois temas (um tom de tinta clarearia no modo escuro).
                   className="absolute inset-x-0 bg-paper/60"
                   style={{ top: top(pastBand.start), height: span(pastBand) }}
                 />
               )}
 
-              {/* Grid lines, then a button on every cell that has bookable time. */}
+              {/* Linhas da grade e um botão em cada célula que ainda tem tempo livre. */}
               {slots.map((minutes) => {
                 const cell = { start: minutes, end: minutes + SLOT_MINUTES }
                 const lineClass = minutes % 60 === 0 ? 'border-rule' : 'border-dashed border-rule/70'
@@ -212,7 +217,7 @@ export function AgendaGrid({
               })}
               <div aria-hidden className="absolute inset-x-0 border-t border-rule" style={{ top: top(range.end) }} />
 
-              {/* Time off: shown so nobody wonders why the slot is not offered. */}
+              {/* Bloqueios: visíveis para ninguém estranhar por que o horário não é oferecido. */}
               {blocks
                 .filter((interval) => interval.end > range.start && interval.start < range.end)
                 .map(({ block, ...interval }) => (
@@ -244,7 +249,7 @@ export function AgendaGrid({
                       'absolute z-10 overflow-hidden rounded-md border py-1 pr-1.5 pl-3 text-left text-[13px] leading-tight',
                       'before:absolute before:inset-y-0 before:left-0 before:w-1 hover:shadow-sm',
                       STATUS_STYLES[appointment.status],
-                      // Finished ones recede so the next appointment stands out.
+                      // Os que já passaram recuam para o próximo horário se destacar.
                       over && 'opacity-60 hover:opacity-100 focus-visible:opacity-100',
                     )}
                     style={{

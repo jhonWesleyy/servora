@@ -1,8 +1,8 @@
-"""Resolves which tenant an API request acts on.
+"""Descobre em qual empresa (tenant) uma requisição atua.
 
-The client names the tenant in the `X-Tenant-ID` header, but the server only
-accepts it when the authenticated user has an active membership in that
-tenant. The header alone never grants access.
+O cliente informa a empresa no cabeçalho `X-Tenant-ID`, mas o servidor só aceita
+quando o usuário autenticado tem vínculo ativo nela. O cabeçalho sozinho nunca
+dá acesso.
 """
 
 import uuid
@@ -16,14 +16,14 @@ TENANT_HEADER = "X-Tenant-ID"
 
 
 class TenantRequest(Request):
-    """For type checkers only: a DRF request after `IsTenantMember` has run."""
+    """Só para o verificador de tipos: uma requisição do DRF depois de `IsTenantMember`."""
 
     tenant: Tenant
     membership: Membership
 
 
 def resolve_membership(request):
-    """Return the user's active `Membership` for the requested tenant, or None."""
+    """Devolve o vínculo (`Membership`) ativo do usuário na empresa pedida, ou None."""
     user = request.user
     if not user or not user.is_authenticated:
         return None

@@ -1,6 +1,6 @@
 /**
- * Short confirmations ("Horário agendado") shown bottom-right and announced to
- * screen readers. A toast may carry one action, e.g. "Desfazer".
+ * Confirmações curtas ("Horário agendado") no canto inferior direito, anunciadas
+ * por leitores de tela. Um aviso pode ter uma ação, ex.: "Desfazer".
  */
 import { CircleAlert, CircleCheck, X } from 'lucide-react'
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
@@ -21,6 +21,7 @@ const DURATION_MS = 6000
 
 const ToastContext = createContext<((toast: ToastInput) => void) | null>(null)
 
+/** Fornece `useToast()` às telas e desenha os avisos. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const nextId = useRef(0)
@@ -82,6 +83,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
+/** `toast({ message, tone?, action? })`: mostra um aviso curto. */
 export function useToast() {
   const show = useContext(ToastContext)
   if (!show) throw new Error('useToast must be used inside <ToastProvider>')

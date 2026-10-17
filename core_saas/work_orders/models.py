@@ -30,7 +30,7 @@ CLOSED_STATUSES = (WorkOrderStatus.COMPLETED, WorkOrderStatus.CANCELLED)
 
 
 class WorkOrder(PricedDocument):
-    """Ordem de serviço. Created directly or by converting an approved quote."""
+    """Ordem de serviço. Criada direto ou a partir de um orçamento aprovado."""
 
     customer = models.ForeignKey("crm.Customer", on_delete=models.PROTECT, related_name="work_orders")
     quote = models.OneToOneField(
@@ -77,7 +77,7 @@ class WorkOrderItem(LineItem):
 
 
 class WorkOrderHistory(TenantScopedModel):
-    """Status timeline shown to the tenant. (The audit log is the security trail.)"""
+    """Linha do tempo de situações mostrada à empresa. (O registro de auditoria é a trilha de segurança.)"""
 
     work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name="history")
     from_status = models.CharField(max_length=12, blank=True)

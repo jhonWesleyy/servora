@@ -7,7 +7,7 @@ import { Field } from '@/components/ui/field'
 import { ErrorMessage, Spinner } from '@/components/ui/feedback'
 import { Input, Select } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
-import { ApiError } from '@/lib/api'
+import { describeError } from '@/lib/api'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import type { Professional, Service } from '@/lib/types'
 import { cn, formatMoney } from '@/lib/utils'
@@ -23,6 +23,7 @@ import {
 import type { WeekInterval } from './api'
 import { WEEKDAYS, describeDay, validateWeek, weekFromApi, weekToApi, type Week } from './week'
 
+/** Profissional: dados, serviços que realiza, login vinculado e expediente da semana. */
 export function ProfessionalPage() {
   const { professionalId = '' } = useParams()
   const { terms } = useCurrentTenant()
@@ -66,7 +67,7 @@ function ProfileSection({ professional, services }: { professional: Professional
   const [membershipId, setMembershipId] = useState(professional.membership ?? '')
   const { can } = useTenant()
   const members = useMembers(can('members.view'))
-  // Active logins not already linked to another professional.
+  // Logins ativos que ainda não estão ligados a outro profissional.
   const linkable = (members.data ?? []).filter(
     (m) => (m.is_active || m.id === professional.membership) && (!m.professional || m.professional.id === professional.id),
   )
@@ -79,7 +80,7 @@ function ProfileSection({ professional, services }: { professional: Professional
       await save.mutateAsync({ id: professional.id, ...body })
       toast({ message })
     } catch (exception) {
-      setError(exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.')
+      setError(describeError(exception))
     }
   }
 
@@ -202,7 +203,7 @@ function WeekSection({ professional, initial }: { professional: Professional; in
       await save.mutateAsync(weekToApi(week))
       toast({ message: `Expediente de ${professional.name} salvo.` })
     } catch (exception) {
-      setError(exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.')
+      setError(describeError(exception))
     }
   }
 
@@ -278,7 +279,7 @@ function WeekSection({ professional, initial }: { professional: Professional; in
                   className="justify-self-start text-sm"
                   onClick={() => {
                     const last = day.at(-1)
-                    // A sensible next interval: after the last one, or a business-day default.
+                    // Próximo intervalo sugerido: depois do último, ou um horário comercial padrão.
                     update(weekday, [...day, last ? { start: last.end, end: last.end < '18:00' ? '18:00' : '23:00' } : { start: '09:00', end: '18:00' }])
                   }}
                 >

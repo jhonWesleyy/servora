@@ -1,4 +1,4 @@
-// Shapes returned by the Django Core API (/api/v1/). Keep in sync with the serializers.
+// Formatos devolvidos pela API do Django Core (/api/v1/). Manter em sincronia com os serializers.
 
 export type Role = 'owner' | 'admin' | 'staff'
 
@@ -17,7 +17,7 @@ export interface Membership {
   tenant_name: string
   tenant_slug: string
   role: Role
-  /** Permission codes for this role (e.g. "scheduling.configure"); the API still checks every call. */
+  /** Códigos de permissão do papel (ex.: "scheduling.configure"); a API confere em toda chamada. */
   permissions: string[]
 }
 
@@ -28,14 +28,14 @@ export interface Me {
   memberships: Membership[]
 }
 
-/** A login with access to the current tenant (GET /members/). */
+/** Um login com acesso à empresa atual (GET /members/). */
 export interface Member {
   id: string
   email: string
   full_name: string
   role: Role
   is_active: boolean
-  /** The professional this login is linked to, if any. */
+  /** O profissional ligado a este login, se houver. */
   professional: { id: string; name: string } | null
   created_at: string
 }
@@ -50,12 +50,12 @@ export interface Invitation {
   created_at: string
 }
 
-/** Public preview of an invitation link (no login needed). */
+/** Prévia pública de um link de convite (sem login). */
 export interface InvitationPreview {
   tenant_name: string
   email: string
   role: Role
-  /** The e-mail already has an AtendePro account: accepting asks for its password. */
+  /** O e-mail já tem conta confirmada no AtendePro: o aceite pede a senha dela. */
   has_account: boolean
   expires_at: string
 }
@@ -124,7 +124,7 @@ export type CustomerStatus = 'lead' | 'active' | 'inactive'
 export type CustomerSource = 'manual' | 'walk_in' | 'whatsapp' | 'instagram' | 'referral' | 'other'
 export type ConsentChannel = 'whatsapp' | 'instagram' | 'email' | 'sms'
 
-/** Current LGPD consent for one channel; no row means no consent. */
+/** Consentimento atual (LGPD) para um canal; sem registro significa sem consentimento. */
 export interface Consent {
   channel: ConsentChannel
   granted: boolean
@@ -135,7 +135,7 @@ export interface Consent {
 export interface Customer {
   id: string
   full_name: string
-  /** Digits with country code, or "" */
+  /** Dígitos com código do país, ou "" */
   phone: string
   email: string
   birth_date: string | null
@@ -144,15 +144,15 @@ export interface Customer {
   notes: string
   tags: string[]
   consents: Consent[]
-  /** Start of the latest completed appointment (null on create/update responses). */
+  /** Início do último horário concluído (null nas respostas de criação/edição). */
   last_visit_at: string | null
-  /** Start of the next scheduled/confirmed appointment. */
+  /** Início do próximo horário agendado ou confirmado. */
   next_appointment_at: string | null
   created_at: string
   updated_at: string
 }
 
-/** Weekly shift. `weekday` is Monday=0 … Sunday=6 (Python's convention); times are "HH:MM:SS". */
+/** Expediente semanal. `weekday` vai de segunda=0 a domingo=6 (convenção do Python); horas em "HH:MM:SS". */
 export interface WorkingHours {
   id: string
   professional: string
@@ -169,7 +169,7 @@ export interface TimeOff {
   reason: string
 }
 
-/** A priced line on a quote or work order; `total` is computed by the API. */
+/** Linha com preço num orçamento ou OS; o `total` é calculado pela API. */
 export interface LineItem {
   id?: string
   service: string | null
@@ -199,7 +199,7 @@ export type QuoteStatus = 'draft' | 'sent' | 'approved' | 'rejected' | 'converte
 export interface Quote extends PricedDocument {
   status: QuoteStatus
   valid_until: string | null
-  /** Sent and past `valid_until`: can't be approved until revised. */
+  /** Enviado e com `valid_until` vencido: não pode ser aprovado sem revisão. */
   is_expired: boolean
   sent_at: string | null
   decided_at: string | null

@@ -1,4 +1,4 @@
-/** Settings screens, loaded as one chunk and each guarded by the permission the API requires. */
+/** Telas de configuração, num pacote sob demanda, cada uma protegida pela permissão que a API exige. */
 import { RequirePermission } from '@/components/RequirePermission'
 
 import { CompanyPage } from './CompanyPage'

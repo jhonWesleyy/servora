@@ -8,24 +8,25 @@ import { Input, Select } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { useProfessionals } from '@/features/agenda/api'
 import { useCustomer } from '@/features/customers/api'
-import { ApiError } from '@/lib/api'
-import { formatDateShort, formatTime } from '@/lib/datetime'
+import { ApiError, describeError } from '@/lib/api'
+import { formatDateShort, formatDayShort, formatTime } from '@/lib/datetime'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
+import { useUrlFilters } from '@/lib/useUrlFilters'
 import type { WorkOrder } from '@/lib/types'
 
 import { useSaveWorkOrder, useWorkOrder, useWorkOrderAction, useWorkOrders, type WorkOrderAction } from './api'
 import { DocumentEditor, type ChosenCustomer } from './DocumentEditor'
-import { DocumentList, useListParams } from './DocumentList'
-import { BackLink, ConfirmDialog, DocumentSummary, StatusPill, failure, sentence } from './DocumentParts'
+import { DocumentList } from './DocumentList'
+import { BackLink, ConfirmDialog, DocumentSummary, StatusPill, sentence } from './DocumentParts'
 import { WORK_ORDER_STATUS } from './labels'
 
-const shortDay = (day: string, timeZone: string) => formatDateShort(`${day}T12:00:00Z`, timeZone)
 
+/** Lista de ordens de serviço. */
 export function WorkOrdersPage() {
-  const { tenant, terms } = useCurrentTenant()
+  const { terms } = useCurrentTenant()
   const { can } = useTenant()
-  const params = useListParams(WORK_ORDER_STATUS)
-  const query = useWorkOrders(params.debounced, params.status as WorkOrder['status'] | '')
+  const filters = useUrlFilters(Object.keys(WORK_ORDER_STATUS))
+  const query = useWorkOrders(filters.debounced, filters.status as WorkOrder['status'] | '')
   return (
     <DocumentList<WorkOrder>
       title="Ordens de serviço"
@@ -33,7 +34,7 @@ export function WorkOrdersPage() {
       newPath="nova"
       statuses={WORK_ORDER_STATUS}
       statusOf={(order) => order.status}
-      params={params}
+      filters={filters}
       query={query}
       emptyMessage="Nenhuma ordem de serviço ainda. Abra uma direto ou a partir de um orçamento aprovado."
       columns={[
@@ -41,7 +42,7 @@ export function WorkOrdersPage() {
         {
           header: 'Previsão',
           from: 'md',
-          render: (order) => (order.scheduled_for ? shortDay(order.scheduled_for, tenant.timezone) : '—'),
+          render: (order) => (order.scheduled_for ? formatDayShort(order.scheduled_for) : '—'),
         },
       ]}
     />
@@ -78,6 +79,7 @@ function PlanningFields({
   )
 }
 
+/** Nova OS aberta direto (sem orçamento). */
 export function NewWorkOrderPage() {
   const navigate = useNavigate()
   const toast = useToast()
@@ -122,6 +124,7 @@ export function NewWorkOrderPage() {
   )
 }
 
+/** OS: edição enquanto aberta, mudanças de situação e o andamento. */
 export function WorkOrderPage() {
   const { workOrderId = '' } = useParams()
   const order = useWorkOrder(workOrderId)
@@ -167,7 +170,7 @@ function WorkOrderDetail({ order }: { order: WorkOrder }) {
     toast({ message: `OS #${order.number} ${DONE[action]}.` })
   }
   const start = () =>
-    run('start').catch((exception: unknown) => toast({ tone: 'error', message: failure(exception) }))
+    run('start').catch((exception: unknown) => toast({ tone: 'error', message: describeError(exception) }))
 
   return (
     <>
@@ -193,7 +196,7 @@ function WorkOrderDetail({ order }: { order: WorkOrder }) {
               {sentence(
                 [
                   order.assigned_to_name && `Responsável: ${order.assigned_to_name}`,
-                  order.scheduled_for && `Previsão: ${shortDay(order.scheduled_for, timeZone)}`,
+                  order.scheduled_for && `Previsão: ${formatDayShort(order.scheduled_for)}`,
                 ]
                   .filter(Boolean)
                   .map((part) => `. ${part}`)

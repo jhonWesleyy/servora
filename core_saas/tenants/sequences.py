@@ -5,10 +5,10 @@ from tenants.models import TenantSequence
 
 
 def next_number(tenant, key):
-    """Next value of the tenant's `key` counter, safe under concurrent requests.
+    """Próximo valor do contador `key` da empresa, seguro com requisições simultâneas.
 
-    The UPDATE locks the counter row until the surrounding transaction ends, so
-    concurrent callers are serialized and numbers never repeat.
+    O UPDATE trava a linha do contador até o fim da transação, então chamadas
+    simultâneas ficam em fila e os números nunca se repetem.
     """
     with transaction.atomic():
         TenantSequence.objects.get_or_create(tenant=tenant, key=key)

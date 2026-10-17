@@ -37,7 +37,7 @@ class MeSerializer(serializers.ModelSerializer):
 
 
 class MeView(generics.RetrieveAPIView):
-    """The logged-in user and the tenants they can act on (for the tenant switcher)."""
+    """O usuário logado e as empresas em que pode atuar (para o seletor de empresa)."""
 
     serializer_class = MeSerializer
 
@@ -56,7 +56,7 @@ class MemberSerializer(serializers.ModelSerializer):
         read_only_fields = ["created_at"]
 
     def get_professional(self, membership):
-        """The professional this login is linked to (set on the professional's page)."""
+        """O profissional ligado a este login (definido na página do profissional)."""
         professional = getattr(membership, "professional", None)
         return {"id": professional.id, "name": professional.name} if professional else None
 
@@ -68,8 +68,8 @@ class MemberViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """The team. Change `role` or `is_active` (no delete: the audit log references members).
-    New people join through invitations."""
+    """A equipe. Altera `role` ou `is_active` (sem exclusão: a auditoria referencia os membros).
+    Gente nova entra por convite."""
 
     queryset = Membership.objects.select_related("user", "professional").order_by("created_at")
     serializer_class = MemberSerializer
@@ -79,7 +79,7 @@ class MemberViewSet(
         actor = self.request.membership
         target = serializer.instance
         assert target is not None
-        # Django ValidationErrors become 400s (common.exceptions).
+        # ValidationError do Django vira 400 (common.exceptions).
         check_can_manage(actor, target)
         if "role" in serializer.validated_data:
             check_can_assign(actor, serializer.validated_data["role"])
@@ -91,7 +91,7 @@ class MemberViewSet(
             if before[field] != getattr(membership, field)
         }
         if changes:
-            # A link made before this change must not undo it.
+            # Um link criado antes desta mudança não pode desfazê-la.
             revoke_open_invitations(membership)
             record("identity.member_updated", target=membership, changes=changes, request=self.request)
 
@@ -113,8 +113,8 @@ class InvitationViewSet(
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Open invitations. Create (and `resend`) answer with the one-time `token` for the
-    link; it is never shown again. Delete revokes."""
+    """Convites em aberto. Criar (e `resend`) responde com o `token` do link uma única vez;
+    ele nunca mais é mostrado. Excluir cancela o convite."""
 
     queryset = Invitation.objects.select_related("invited_by").filter(accepted_at=None, revoked_at=None)
     serializer_class = InvitationSerializer
@@ -141,7 +141,7 @@ class InvitationViewSet(
 
     @action(detail=True, methods=["post"])
     def resend(self, request, pk=None):
-        """A fresh link (and 7 more days); the previous link stops working."""
+        """Um link novo (e mais 7 dias); o link anterior para de funcionar."""
         old = self.get_object()
         invitation, token = create_invitation(actor=self.request.membership, email=old.email, role=old.role)
         return self._created(invitation, token, "identity.invitation_created")

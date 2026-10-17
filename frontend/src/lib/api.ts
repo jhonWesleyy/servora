@@ -1,11 +1,11 @@
 /**
- * HTTP client for the Django Core API.
+ * Cliente HTTP do Django Core: único ponto de saída do frontend para a API.
  *
- * Auth model (see core_saas/identity/auth.py): the access token lives only in
- * memory here; the refresh token is an httpOnly cookie the browser sends to
- * /api/v1/auth/ by itself. On a 401 the client refreshes once (shared by all
- * concurrent requests) and retries; if that fails, listeners are told the
- * session is over.
+ * Modelo de autenticação (ver core_saas/identity/auth.py): o access token fica
+ * só em memória aqui; o refresh token é um cookie httpOnly que o navegador envia
+ * sozinho para /api/v1/auth/. Num 401 o cliente renova o token uma vez
+ * (compartilhado entre requisições simultâneas) e tenta de novo; se não der,
+ * avisa os ouvintes de que a sessão acabou.
  */
 
 const BASE = '/api/v1'
@@ -23,6 +23,7 @@ export function setTenantId(id: string | null) {
   tenantId = id
 }
 
+/** Avisa quando a sessão acabou sozinha (renovação falhou); devolve a função para cancelar o aviso. */
 export function onSessionEnded(listener: () => void) {
   sessionEndedListeners.add(listener)
   return () => {
@@ -40,7 +41,7 @@ export class ApiError extends Error {
     this.data = data
   }
 
-  /** Field errors from a DRF 400, e.g. `{ phone: "Telefone inválido." }`. */
+  /** Erros por campo de um 400 do DRF, ex.: `{ phone: "Telefone inválido." }`. */
   get fieldErrors(): Record<string, string> {
     if (this.status !== 400 || !isRecord(this.data)) return {}
     return Object.fromEntries(
@@ -51,7 +52,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Ask for a new access token using the refresh cookie. Concurrent callers share one request. */
+/** Pede um novo access token usando o cookie de refresh. Chamadas simultâneas compartilham uma só requisição. */
 export function refreshAccessToken(): Promise<string | null> {
   refreshing ??= fetch(`${BASE}/auth/refresh/`, { method: 'POST', credentials: 'include' })
     .then(async (response) => (response.ok ? ((await response.json()) as { access: string }).access : null))
@@ -70,10 +71,14 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
   query?: Record<string, string | number | undefined | null>
-  /** Set to false for endpoints where a 401 means "wrong credentials", not "token expired". */
+  /** `false` nos endpoints em que 401 significa "credenciais erradas", e não "token expirado". */
   retryOnUnauthorized?: boolean
 }
 
+/**
+ * Chamada à API com token, cabeçalho da empresa e renovação automática da sessão.
+ * Lança `ApiError` em respostas de erro (com a mensagem pronta para o usuário).
+ */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, query, retryOnUnauthorized = true } = options
   const url = BASE + path + queryString(query)
@@ -139,4 +144,14 @@ function errorMessage(status: number, data: unknown): string {
   if (status === 403) return 'Você não tem permissão para esta ação.'
   if (status === 404) return 'Não encontrado.'
   return 'Não foi possível concluir a ação.'
+}
+
+/** Mensagem para o usuário a partir de qualquer falha: a do servidor, ou "sem conexão". */
+export function describeError(exception: unknown) {
+  return exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.'
+}
+
+/** Próxima página de uma listagem paginada do DRF (lida do link `next`), para `useInfiniteQuery`. */
+export function nextPageParam(page: { next: string | null }) {
+  return page.next ? Number(new URL(page.next, window.location.origin).searchParams.get('page')) : undefined
 }

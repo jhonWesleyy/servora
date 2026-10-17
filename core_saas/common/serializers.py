@@ -2,10 +2,10 @@ from rest_framework import serializers
 
 
 class TenantPrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
-    """Accepts only rows from `request.tenant`.
+    """Aceita só registros de `request.tenant`.
 
-    Use it for every writable FK/M2M to a `TenantScopedModel`; a plain
-    `PrimaryKeyRelatedField` would let a client link another tenant's rows.
+    Use em toda FK/M2M gravável para um `TenantScopedModel`; um
+    `PrimaryKeyRelatedField` comum deixaria o cliente ligar registros de outra empresa.
     """
 
     def get_queryset(self):

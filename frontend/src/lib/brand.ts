@@ -1,10 +1,10 @@
-/** Applies the tenant's accent color (Tenant.settings.accent_color) to the CSS tokens. */
+/** Aplica a cor de destaque da empresa (Tenant.settings.accent_color) aos tokens de CSS. */
 
 const DEFAULT_BRAND = '#2e5c8a'
 const HEX = /^#[0-9a-f]{6}$/i
 
 export function applyBrand(color: unknown) {
-  // Only plain hex reaches the stylesheet: the value comes from tenant settings.
+  // Só hexadecimal puro chega à folha de estilo: o valor vem das configurações da empresa.
   const brand = typeof color === 'string' && HEX.test(color) ? color : DEFAULT_BRAND
   const root = document.documentElement.style
   root.setProperty('--color-brand', brand)
@@ -15,7 +15,7 @@ export function resetBrand() {
   applyBrand(DEFAULT_BRAND)
 }
 
-/** White or ink, whichever has better contrast on `hex` (WCAG relative luminance). */
+/** Branco ou tinta, o que tiver mais contraste sobre `hex` (luminância relativa da WCAG). */
 export function readableTextOn(hex: string) {
   const channel = (offset: number) => {
     const value = parseInt(hex.slice(offset, offset + 2), 16) / 255

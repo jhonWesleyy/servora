@@ -13,6 +13,7 @@ interface DialogProps {
   className?: string
 }
 
+/** Janela modal (Radix): foco preso dentro, Esc fecha; vira folha inferior no celular. */
 export function Dialog({ open, onOpenChange, title, description, children, className }: DialogProps) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

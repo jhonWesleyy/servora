@@ -1,63 +1,47 @@
-import type { UseInfiniteQueryResult, InfiniteData } from '@tanstack/react-query'
-import { Plus, Search } from 'lucide-react'
+import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
-import { ErrorMessage, Spinner } from '@/components/ui/feedback'
-import { Input } from '@/components/ui/input'
-import { useDebouncedValue } from '@/lib/useDebouncedValue'
+import { ChoiceChips } from '@/components/ui/chips'
+import { EmptyState, ErrorMessage, LoadMore, Spinner } from '@/components/ui/feedback'
+import { Pill } from '@/components/ui/pill'
+import { SearchField } from '@/components/ui/search-field'
 import type { Page } from '@/lib/types'
+import type { UrlFilters } from '@/lib/useUrlFilters'
 import { cn, formatMoney } from '@/lib/utils'
 
+/** Coluna extra da tabela (a primeira, número e cliente, e a última, total, são fixas). */
 export interface Column<T> {
   header: string
   render: (row: T) => ReactNode
-  /** Hidden below this breakpoint. */
+  /** Esconde a coluna abaixo deste tamanho de tela. */
   from?: 'sm' | 'md'
 }
 
-interface Props<T extends { id: string; number: number; customer_name: string; total: string }> {
+type DocumentRow = { id: string; number: number; customer_name: string; total: string }
+
+interface Props<T extends DocumentRow> {
   title: string
+  /** Rótulo do botão de criar; ausente quando o papel não pode criar. */
   newLabel?: string
   newPath?: string
   statuses: Record<string, { label: string; pill: string }>
-  /** Status of a row; the pill sits next to the number. */
   statusOf: (row: T) => string
   columns: Column<T>[]
   emptyMessage: string
-  params: ListParams
+  filters: UrlFilters
   query: UseInfiniteQueryResult<InfiniteData<Page<T>>>
 }
 
-export interface ListParams {
-  search: string
-  /** `search` after the user stops typing: what the query uses. */
-  debounced: string
-  status: string
-  update: (key: 'busca' | 'status', value: string) => void
-}
+const HIDDEN_BELOW = { sm: 'hidden sm:table-cell', md: 'hidden md:table-cell' }
 
-/** Search and status filter kept in the URL, so "back" from a document returns to the same list. */
-export function useListParams(statuses: Record<string, unknown>): ListParams {
-  const [params, setParams] = useSearchParams()
-  const search = params.get('busca') ?? ''
-  const statusParam = params.get('status') ?? ''
-  const update = (key: 'busca' | 'status', value: string) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        if (value) next.set(key, value)
-        else next.delete(key)
-        return next
-      },
-      { replace: true },
-    )
-  return { search, debounced: useDebouncedValue(search), status: statusParam in statuses ? statusParam : '', update }
-}
-
-/** List screen shared by quotes and work orders (each page runs its own query). */
-export function DocumentList<T extends { id: string; number: number; customer_name: string; total: string }>({
+/**
+ * Tela de lista comum a orçamentos e ordens de serviço. Cada página faz a própria
+ * consulta e entrega aqui os dados e os filtros (busca e situação, na URL).
+ */
+export function DocumentList<T extends DocumentRow>({
   title,
   newLabel,
   newPath = 'novo',
@@ -65,13 +49,12 @@ export function DocumentList<T extends { id: string; number: number; customer_na
   statusOf,
   columns,
   emptyMessage,
-  params: { search, debounced, status, update },
+  filters,
   query,
 }: Props<T>) {
   const navigate = useNavigate()
   const rows = query.data?.pages.flatMap((page) => page.results) ?? []
-  const total = query.data?.pages[0]?.count ?? 0
-  const hidden = (from?: 'sm' | 'md') => (from === 'sm' ? 'hidden sm:table-cell' : from === 'md' ? 'hidden md:table-cell' : '')
+  const searched = filters.debounced.trim()
 
   return (
     <div className="px-4 py-5 md:px-8 md:py-7">
@@ -86,36 +69,19 @@ export function DocumentList<T extends { id: string; number: number; customer_na
       </div>
 
       <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative lg:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-graphite" aria-hidden />
-          <Input
-            type="search"
-            aria-label={`Buscar em ${title.toLowerCase()}`}
-            placeholder="Número, nome ou telefone"
-            value={search}
-            onChange={(event) => update('busca', event.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <fieldset className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          <legend className="sr-only">Filtrar por situação</legend>
-          {[['', 'Todos'] as const, ...Object.entries(statuses).map(([value, s]) => [value, s.label] as const)].map(
-            ([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={status === value}
-                onClick={() => update('status', value)}
-                className={cn(
-                  'shrink-0 rounded-full border px-3 py-1 text-sm font-medium',
-                  status === value ? 'border-transparent bg-ink text-paper' : 'border-rule-strong text-graphite hover:text-ink',
-                )}
-              >
-                {label}
-              </button>
-            ),
-          )}
-        </fieldset>
+        <SearchField
+          label={`Buscar em ${title.toLowerCase()}`}
+          placeholder="Número, nome ou telefone"
+          value={filters.search}
+          onChange={(value) => filters.update('busca', value)}
+          className="lg:w-80"
+        />
+        <ChoiceChips
+          legend="Filtrar por situação"
+          options={[{ value: '', label: 'Todos' }, ...Object.entries(statuses).map(([value, s]) => ({ value, label: s.label }))]}
+          value={filters.status}
+          onChange={(value) => filters.update('status', value)}
+        />
       </div>
 
       <div className="mt-5 max-w-5xl">
@@ -124,9 +90,9 @@ export function DocumentList<T extends { id: string; number: number; customer_na
         ) : query.isError ? (
           <ErrorMessage>Não foi possível carregar a lista. Recarregue a página.</ErrorMessage>
         ) : rows.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-8 text-center text-sm text-graphite">
-            {debounced.trim() ? `Nada encontrado para "${debounced.trim()}".` : status ? 'Nada nesta situação.' : emptyMessage}
-          </p>
+          <EmptyState>
+            {searched ? `Nada encontrado para "${searched}".` : filters.status ? 'Nada nesta situação.' : emptyMessage}
+          </EmptyState>
         ) : (
           <>
             <div className="overflow-hidden rounded-lg border border-rule bg-surface">
@@ -137,7 +103,11 @@ export function DocumentList<T extends { id: string; number: number; customer_na
                       Nº e cliente
                     </th>
                     {columns.map((column) => (
-                      <th key={column.header} scope="col" className={cn('px-4 py-2 font-medium', hidden(column.from))}>
+                      <th
+                        key={column.header}
+                        scope="col"
+                        className={cn('px-4 py-2 font-medium', column.from && HIDDEN_BELOW[column.from])}
+                      >
                         {column.header}
                       </th>
                     ))}
@@ -150,7 +120,7 @@ export function DocumentList<T extends { id: string; number: number; customer_na
                   {rows.map((row) => {
                     const state = statuses[statusOf(row)]
                     return (
-                      // The number is the real link; the row click is a mouse shortcut.
+                      // O número é o link de verdade (teclado, botão do meio); clicar na linha é um atalho de mouse.
                       <tr key={row.id} className="cursor-pointer hover:bg-paper" onClick={() => navigate(row.id)}>
                         <td className="px-4 py-2.5">
                           <span className="flex flex-wrap items-center gap-x-2">
@@ -161,14 +131,15 @@ export function DocumentList<T extends { id: string; number: number; customer_na
                             >
                               #{row.number}
                             </Link>
-                            <span className={cn('rounded px-1.5 py-0.5 text-[12px] font-medium', state?.pill)}>
-                              {state?.label}
-                            </span>
+                            {state && <Pill className={state.pill}>{state.label}</Pill>}
                           </span>
                           <span className="block truncate text-[13px] text-graphite">{row.customer_name}</span>
                         </td>
                         {columns.map((column) => (
-                          <td key={column.header} className={cn('px-4 py-2.5 text-graphite', hidden(column.from))}>
+                          <td
+                            key={column.header}
+                            className={cn('px-4 py-2.5 text-graphite', column.from && HIDDEN_BELOW[column.from])}
+                          >
                             {column.render(row)}
                           </td>
                         ))}
@@ -179,16 +150,7 @@ export function DocumentList<T extends { id: string; number: number; customer_na
                 </tbody>
               </table>
             </div>
-            {query.hasNextPage && (
-              <Button
-                variant="secondary"
-                className="mt-3"
-                disabled={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? 'Carregando…' : `Mostrar mais (${total - rows.length} restantes)`}
-              </Button>
-            )}
+            <LoadMore query={query} shown={rows.length} />
           </>
         )}
       </div>

@@ -13,7 +13,7 @@ def _fernet() -> Fernet:
 
 
 class EncryptedString(TypeDecorator):
-    """A string column stored Fernet-encrypted; reads return plaintext."""
+    """Coluna de texto gravada criptografada (Fernet); a leitura devolve o texto puro."""
 
     impl = String
     cache_ok = True

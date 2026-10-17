@@ -21,7 +21,7 @@ function RequireAuth() {
   return state.status === 'anonymous' ? <Navigate to="/entrar" replace /> : <Outlet />
 }
 
-/** Without a chosen company there is nothing to show but the chooser. */
+/** Sem empresa escolhida, a única tela possível é a de escolha. */
 function RequireTenant() {
   const { membership, tenant } = useTenant()
   if (!membership) return <SelectTenantPage />
@@ -31,14 +31,14 @@ function RequireTenant() {
 
 type SettingsModule = typeof import('@/features/settings/routes')
 
-/** Settings screens share one lazily loaded chunk. */
+/** As telas de configuração dividem um único pacote carregado sob demanda. */
 function settings(pick: (module: SettingsModule) => ComponentType) {
   return async () => ({ Component: pick(await import('@/features/settings/routes')) })
 }
 
 type DocumentsModule = typeof import('@/features/documents/routes')
 
-/** Quotes and work orders share one lazily loaded chunk. */
+/** Orçamentos e ordens de serviço dividem um único pacote carregado sob demanda. */
 function documents(pick: (module: DocumentsModule) => ComponentType) {
   return async () => ({ Component: pick(await import('@/features/documents/routes')) })
 }
@@ -51,11 +51,11 @@ function customers(pick: (module: CustomersModule) => ComponentType) {
 
 export const router = createBrowserRouter([
   {
-    // One error screen for every route below, instead of a blank page.
+    // Uma tela de erro para todas as rotas abaixo, em vez de uma página em branco.
     errorElement: <RouteError />,
     children: [
       {
-        // Works logged in or not: accepting logs in as the invited person.
+        // Funciona com ou sem login: aceitar o convite entra como a pessoa convidada.
         path: '/convite/:token',
         lazy: async () => ({ Component: (await import('@/features/auth/AcceptInvitationPage')).AcceptInvitationPage }),
       },
@@ -73,7 +73,7 @@ export const router = createBrowserRouter([
                 element: <AppShell />,
                 children: [
                   { index: true, element: <Navigate to="/agenda" replace /> },
-                  // Loaded on demand: the login screen doesn't pay for the agenda code.
+                  // Carregada sob demanda: a tela de login não paga pelo código da agenda.
                   {
                     path: '/agenda',
                     lazy: async () => ({ Component: (await import('@/features/agenda/AgendaPage')).AgendaPage }),

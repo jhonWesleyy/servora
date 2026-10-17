@@ -2,11 +2,11 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useCustomerSearch } from '@/features/agenda/api'
+import { useCustomerSearch } from './api'
 import { formatPhone } from '@/lib/phone'
 import type { Customer } from '@/lib/types'
 
-/** Find a customer by name or phone, or start a new one (`onCreateNew` gets the typed name). */
+/** Encontra um cliente por nome ou telefone, ou começa um novo (`onCreateNew` recebe o nome digitado). */
 export function CustomerSearch({
   onSelect,
   onCreateNew,

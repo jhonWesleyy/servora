@@ -7,14 +7,15 @@ import { Link, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
-import { ErrorMessage, Spinner } from '@/components/ui/feedback'
+import { EmptyState, ErrorMessage, Spinner } from '@/components/ui/feedback'
 import { Input, Select, Textarea } from '@/components/ui/input'
+import { Pill } from '@/components/ui/pill'
 import { useToast } from '@/components/ui/toast'
 import { useProfessionals, useServices } from '@/features/agenda/api'
 import { NewAppointmentDialog } from '@/features/agenda/NewAppointmentDialog'
 import { CustomerDocuments } from '@/features/documents/CustomerDocuments'
 import { PILL_STYLES, STATUS_LABELS as APPOINTMENT_STATUS_LABELS } from '@/features/agenda/status'
-import { ApiError } from '@/lib/api'
+import { ApiError, describeError } from '@/lib/api'
 import { dayOf, formatDateShort, formatDayLong, formatTime, todayIn } from '@/lib/datetime'
 import { formatPhone, telHref, whatsappHref } from '@/lib/phone'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
@@ -31,6 +32,7 @@ import {
   type CustomerForm,
 } from './labels'
 
+/** Ficha do cliente: resumo, histórico, documentos, dados cadastrais e consentimentos (LGPD). */
 export function CustomerPage() {
   const { customerId = '' } = useParams()
   const { terms } = useCurrentTenant()
@@ -72,9 +74,7 @@ function CustomerDetail({ customer }: { customer: Customer }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">{customer.full_name}</h1>
-            <span className={cn('rounded px-1.5 py-0.5 text-[12px] font-medium', STATUS_PILLS[customer.status])}>
-              {STATUS_LABELS[customer.status]}
-            </span>
+            <Pill className={STATUS_PILLS[customer.status]}>{STATUS_LABELS[customer.status]}</Pill>
           </div>
           <ContactLinks customer={customer} />
         </div>
@@ -206,9 +206,9 @@ function History({ customerId }: { customerId: string }) {
         ) : history.isError ? (
           <ErrorMessage>Não foi possível carregar o histórico. Recarregue a página.</ErrorMessage>
         ) : rows.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-8 text-center text-sm text-graphite">
+          <EmptyState>
             Nenhum {terms.appointment.toLowerCase()} ainda.
-          </p>
+          </EmptyState>
         ) : (
           <>
             <ul className="divide-y divide-rule rounded-lg border border-rule bg-surface">
@@ -231,11 +231,7 @@ function History({ customerId }: { customerId: string }) {
                           com {appointment.professional_name}, {formatMoney(appointment.price)}
                         </span>
                       </span>
-                      <span
-                        className={cn('rounded px-1.5 py-0.5 text-[12px] font-medium whitespace-nowrap', PILL_STYLES[appointment.status])}
-                      >
-                        {APPOINTMENT_STATUS_LABELS[appointment.status]}
-                      </span>
+                      <Pill className={PILL_STYLES[appointment.status]}>{APPOINTMENT_STATUS_LABELS[appointment.status]}</Pill>
                     </Link>
                   </li>
                 )
@@ -381,7 +377,7 @@ function ConsentSection({ customer }: { customer: Customer }) {
     } catch (exception) {
       toast({
         tone: 'error',
-        message: exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.',
+        message: describeError(exception),
       })
     }
   }
@@ -429,7 +425,7 @@ function ConsentSection({ customer }: { customer: Customer }) {
 
 const CONSENT_SOURCES = ['Pessoalmente, na recepção', 'Por mensagem no próprio canal', 'Por telefone', 'Ficha ou formulário assinado']
 
-/** Granting needs to say how consent was obtained; it goes to the audit log. */
+/** Registrar autorização exige dizer como ela foi obtida; isso vai para o registro de auditoria (LGPD). */
 function GrantConsentDialog({
   customer,
   channel,
@@ -454,7 +450,7 @@ function GrantConsentDialog({
       toast({ message: `Autorização de ${customer.full_name} para ${CHANNEL_LABELS[channel]} registrada.` })
       onClose()
     } catch (exception) {
-      setError(exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.')
+      setError(describeError(exception))
     }
   }
 

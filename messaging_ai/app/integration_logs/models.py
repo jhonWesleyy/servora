@@ -12,15 +12,15 @@ from app.db import Base, TimestampMixin
 class EventStatus(StrEnum):
     RECEIVED = "received"
     PROCESSED = "processed"
-    IGNORED = "ignored"  # authentic event with nothing to do (e.g. delivery receipt)
+    IGNORED = "ignored"  # evento autêntico sem nada a fazer (ex.: confirmação de entrega)
     FAILED = "failed"
 
 
 class WebhookEvent(TimestampMixin, Base):
-    """Every authenticated inbound event: technical log and idempotency key.
+    """Todo evento recebido e autenticado: registro técnico e chave de idempotência.
 
-    Requests with an unknown key or a bad signature are rejected before
-    anything is stored.
+    Requisições com chave desconhecida ou assinatura inválida são recusadas antes
+    de qualquer coisa ser gravada.
     """
 
     __tablename__ = "webhook_events"

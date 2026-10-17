@@ -1,7 +1,7 @@
-"""Tenant roles and the module permissions each one grants.
+"""Papéis dentro da empresa e as permissões de módulo de cada um.
 
-Permissions are `<module>.<action>` codes. Roles are fixed in code for now;
-move them to the database when tenants need custom roles.
+Permissões são códigos `<módulo>.<ação>`. Os papéis ficam fixos no código por
+enquanto; passam para o banco quando as empresas precisarem de papéis próprios.
 """
 
 from django.db import models
@@ -34,8 +34,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "work_orders.manage",
         }
     ),
-    # Front desk and professionals: day-to-day customers, appointments, quotes
-    # and work orders, but not the service catalog, professionals or working hours.
+    # Recepção e profissionais: o dia a dia de clientes, horários, orçamentos e OS,
+    # mas não o catálogo de serviços, os profissionais nem o expediente.
     Role.STAFF: frozenset(
         {
             "tenant.view",
@@ -57,11 +57,11 @@ def role_has_permission(role: str, code: str) -> bool:
     return ALL in granted or code in granted
 
 
-# Every code some role grants explicitly; the owner's wildcard expands to these.
+# Todo código concedido explicitamente por algum papel; o curinga do proprietário vira esta lista.
 KNOWN_PERMISSIONS: frozenset[str] = frozenset().union(*(codes - {ALL} for codes in ROLE_PERMISSIONS.values()))
 
 
 def permissions_for(role: str) -> list[str]:
-    """Concrete codes for a role, for clients that adapt the UI (the API still checks every request)."""
+    """Códigos concretos de um papel, para o cliente adaptar a interface (a API confere em toda requisição)."""
     granted = ROLE_PERMISSIONS.get(role, frozenset())
     return sorted(KNOWN_PERMISSIONS if ALL in granted else granted)

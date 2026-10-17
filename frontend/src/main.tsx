@@ -15,7 +15,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 15_000,
-      // 4xx answers won't change by retrying; network hiccups and 5xx might.
+      // Respostas 4xx não mudam ao tentar de novo; falhas de rede e 5xx podem mudar.
       retry: (failureCount, error) => !(error instanceof ApiError && error.status < 500) && failureCount < 2,
     },
   },

@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { ErrorMessage } from '@/components/ui/feedback'
 import { Textarea } from '@/components/ui/input'
-import { ApiError } from '@/lib/api'
+import { describeError } from '@/lib/api'
 import { formatDayLong, formatTime, dayOf } from '@/lib/datetime'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import type { Appointment } from '@/lib/types'
@@ -29,12 +29,13 @@ interface Props {
   appointment: Appointment | null
   onClose: () => void
   onDone: (message: string) => void
-  /** Cancelling gets its own callback: the page offers "Desfazer". */
+  /** Cancelar tem retorno próprio: a página oferece "Desfazer". */
   onCancelled: (appointment: Appointment) => void
 }
 
+/** Detalhes de um horário com as ações permitidas na situação atual (confirmar, concluir, falta, cancelar, remarcar). */
 export function AppointmentDialog({ appointment, ...props }: Props) {
-  // Keyed by id so the cancel form and errors never carry over to another appointment.
+  // Com `key` pelo id, o formulário de cancelamento e os erros nunca passam para outro horário.
   return appointment ? <AppointmentDetails key={appointment.id} appointment={appointment} {...props} /> : null
 }
 
@@ -42,7 +43,7 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
   const { tenant, terms } = useCurrentTenant()
   const { can } = useTenant()
   const action = useAppointmentAction()
-  // Which follow-up panel is open under the details.
+  // Qual painel de ação está aberto abaixo dos detalhes.
   const [mode, setMode] = useState<'actions' | 'cancel' | 'reschedule'>('actions')
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -58,7 +59,7 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
       else onDone(`${terms.appointment} de ${appointment.customer_name} ${DONE_MESSAGES[name]}.`)
       onClose()
     } catch (exception) {
-      setError(exception instanceof ApiError ? exception.message : 'Sem conexão com o servidor. Tente de novo.')
+      setError(describeError(exception))
     }
   }
 

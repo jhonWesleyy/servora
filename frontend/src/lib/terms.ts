@@ -1,7 +1,8 @@
 /**
- * Niche vocabulary. The API and code always say "customer", "professional",
- * "appointment"; the screens use each business's own words. Add a niche here
- * when its first tenant arrives; missing words fall back to the generic ones.
+ * Vocabulário por segmento. A API e o código dizem sempre "customer",
+ * "professional", "appointment"; as telas usam as palavras de cada negócio.
+ * Inclua um segmento aqui quando chegar a primeira empresa dele; o que faltar
+ * usa os termos genéricos.
  */
 import type { Niche } from './types'
 
@@ -35,6 +36,7 @@ const byNiche: Partial<Record<Niche, Partial<Terms>>> = {
   },
 }
 
+/** Vocabulário do segmento, completando com os termos genéricos. */
 export function termsFor(niche: Niche | undefined): Terms {
   return { ...generic, ...(niche ? byNiche[niche] : undefined) }
 }

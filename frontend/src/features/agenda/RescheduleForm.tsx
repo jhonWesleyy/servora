@@ -18,7 +18,7 @@ interface Props {
   onDone: (updated: Appointment) => void
 }
 
-/** Same service and customer; pick a new day, professional and free time. */
+/** Mesmo serviço e cliente; escolhe novo dia, profissional e horário livre. */
 export function RescheduleForm({ appointment, onBack, onDone }: Props) {
   const { tenant, terms } = useCurrentTenant()
   const timeZone = tenant.timezone
@@ -31,7 +31,7 @@ export function RescheduleForm({ appointment, onBack, onDone }: Props) {
   const [error, setError] = useState<string | null>(null)
 
   const offering: Professional[] = (professionals.data ?? []).filter((p) => p.services.includes(appointment.service))
-  // `exclude`: the appointment's own time counts as free, so it can move by a few minutes.
+  // `exclude`: o próprio horário conta como livre, para dar para mover poucos minutos.
   const availability = useAvailability(appointment.service, day, professionalId, appointment.id)
   const slots = availability.data ?? []
 

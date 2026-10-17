@@ -3,6 +3,7 @@ import { ptBR } from 'date-fns/locale'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 
+import { ChoiceChips } from '@/components/ui/chips'
 import { dayOf, formatTime, shiftDay } from '@/lib/datetime'
 import type { Appointment, Professional, WorkingHours } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -10,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { weekdayOf } from './layout'
 import { STATUS_ICONS, STATUS_LABELS } from './status'
 
-/** Monday of the week containing `day` (weeks run Monday to Sunday, like WorkingHours). */
+/** Segunda-feira da semana de `day` (semanas de segunda a domingo, como WorkingHours). */
 export function weekStartOf(day: string) {
   return shiftDay(day, -weekdayOf(day))
 }
@@ -19,7 +20,7 @@ interface Props {
   weekStart: string
   today: string
   professionals: Professional[]
-  /** The week's appointments, cancelled ones already removed. */
+  /** Horários da semana, já sem os cancelados. */
   appointments: Appointment[]
   workingHours: WorkingHours[]
   timeZone: string
@@ -29,7 +30,7 @@ interface Props {
   onSelectAppointment: (appointment: Appointment) => void
 }
 
-/** The week as seven columns of appointments (stacked on small screens), filterable by professional. */
+/** A semana em sete colunas de horários (empilhadas em telas pequenas), com filtro por profissional. */
 export function WeekView({
   weekStart,
   today,
@@ -56,25 +57,13 @@ export function WeekView({
   return (
     <div className="grid gap-3">
       {professionals.length > 1 && (
-        <fieldset className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
-          <legend className="sr-only">Filtrar por profissional</legend>
-          {[{ id: '', name: 'Todos' }, ...professionals].map((p) => (
-            <button
-              key={p.id || 'all'}
-              type="button"
-              aria-pressed={professionalId === p.id}
-              onClick={() => setProfessionalId(p.id)}
-              className={cn(
-                'h-8 shrink-0 rounded-full border px-3 text-sm',
-                professionalId === p.id
-                  ? 'border-brand bg-brand text-on-brand'
-                  : 'border-rule-strong bg-surface text-ink hover:border-brand-fg',
-              )}
-            >
-              {p.name}
-            </button>
-          ))}
-        </fieldset>
+        <ChoiceChips
+          legend="Filtrar por profissional"
+          tone="brand"
+          options={[{ value: '', label: 'Todos' }, ...professionals.map((p) => ({ value: p.id, label: p.name }))]}
+          value={professionalId}
+          onChange={setProfessionalId}
+        />
       )}
 
       <ol className="grid gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">

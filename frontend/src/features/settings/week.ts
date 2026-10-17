@@ -1,7 +1,7 @@
 /**
- * Weekly working-hours editor model: one list of "HH:MM" intervals per weekday
- * (Monday=0 like Django). Validation mirrors the API's WeekSerializer, so the
- * form can explain problems before saving; the API still has the last word.
+ * Modelo do editor de expediente semanal: uma lista de intervalos "HH:MM" por dia
+ * (segunda=0, como no Django). A validação espelha o WeekSerializer da API para
+ * explicar problemas antes de salvar; a API continua com a palavra final.
  */
 import type { WeekInterval } from './api'
 
@@ -30,7 +30,7 @@ export function weekToApi(week: Week): WeekInterval[] {
   return week.flatMap((day, weekday) => day.map((i) => ({ weekday, start_time: i.start, end_time: i.end })))
 }
 
-/** Problems per weekday (index → message); empty when the week can be saved. */
+/** Problemas por dia da semana (índice → mensagem); vazio quando a semana pode ser salva. */
 export function validateWeek(week: Week): Record<number, string> {
   const problems: Record<number, string> = {}
   week.forEach((day, weekday) => {
@@ -50,7 +50,7 @@ export function validateWeek(week: Week): Record<number, string> {
   return problems
 }
 
-/** "09:00–12:00, 13:00–19:00" or "Não atende". */
+/** "09:00–12:00, 13:00–19:00" ou "Não atende". */
 export function describeDay(day: DraftInterval[]) {
   return day.length ? day.map((i) => `${i.start}–${i.end}`).join(', ') : 'Não atende'
 }

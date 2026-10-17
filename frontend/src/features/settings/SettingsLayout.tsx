@@ -4,7 +4,7 @@ import { NoAccess } from '@/components/RequirePermission'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 
-/** Settings tabs and who may see them (the API enforces the same codes). */
+/** Abas de configuração e quem pode vê-las (a API exige os mesmos códigos). */
 export function useSettingsTabs() {
   const { can } = useTenant()
   const { terms } = useCurrentTenant()
@@ -17,6 +17,7 @@ export function useSettingsTabs() {
   ].filter((tab) => tab.allowed)
 }
 
+/** Moldura de /configuracoes: título e abas visíveis para o papel atual. */
 export function SettingsLayout() {
   const tabs = useSettingsTabs()
   return (
@@ -48,7 +49,7 @@ export function SettingsLayout() {
   )
 }
 
-/** /configuracoes → the first section this user can open. */
+/** /configuracoes → a primeira seção que este usuário pode abrir. */
 export function SettingsIndex() {
   const tabs = useSettingsTabs()
   return tabs.length ? <Navigate to={tabs[0].to} replace /> : <NoAccess />

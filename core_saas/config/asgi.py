@@ -1,10 +1,6 @@
-"""
-ASGI config for config project.
+"""Ponto de entrada ASGI do Core (variável ``application``).
 
-It exposes the ASGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/5.2/howto/deployment/asgi/
+Documentação: https://docs.djangoproject.com/en/5.2/howto/deployment/asgi/
 """
 
 import os

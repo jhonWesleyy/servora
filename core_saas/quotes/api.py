@@ -83,10 +83,10 @@ class QuoteSerializer(PricedDocumentSerializer):
 
 
 class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
-    """Orçamentos. Only drafts can be edited or deleted. Filters: `status`, `customer`, `q`.
+    """Orçamentos. Só rascunhos podem ser editados ou excluídos. Filtros: `status`, `customer`, `q`.
 
-    Actions: `send`, `approve`, `reject` (`{"reason"}`), `revise` (back to draft),
-    `convert` (approved → work order; also needs `work_orders.manage`).
+    Ações: `send`, `approve`, `reject` (`{"reason"}`), `revise` (volta para rascunho),
+    `convert` (aprovado → OS; também exige `work_orders.manage`).
     """
 
     queryset = Quote.objects.select_related("tenant", "customer", "work_order").prefetch_related("items")
@@ -135,7 +135,7 @@ class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         extra = {}
         customer = quote.customer
         if customer.status == CustomerStatus.LEAD:
-            # An approved quote turns the lead into a customer.
+            # Orçamento aprovado transforma o lead em cliente.
             customer.status = CustomerStatus.ACTIVE
             customer.save(update_fields=["status", "updated_at"])
             extra["customer_promoted_from_lead"] = True

@@ -1,4 +1,4 @@
-"""Imports every model so `Base.metadata` is complete (Alembic, tests)."""
+"""Importa todos os modelos para o `Base.metadata` ficar completo (Alembic, testes)."""
 
 from app.channels.models import ChannelAccount
 from app.conversations.models import Conversation, Message

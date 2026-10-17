@@ -1,4 +1,4 @@
-/** Quote and work order screens, loaded as one chunk and guarded by the permissions the API requires. */
+/** Telas de orçamentos e OS, num pacote sob demanda, protegidas pelas permissões que a API exige. */
 import { RequirePermission } from '@/components/RequirePermission'
 
 import { NewQuotePage, QuotePage, QuotesPage } from './QuotePages'

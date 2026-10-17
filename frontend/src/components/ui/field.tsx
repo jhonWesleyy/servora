@@ -11,7 +11,7 @@ interface FieldProps {
   children: ReactElement<Record<string, unknown>>
 }
 
-/** Label + control + error, wired with ids so screen readers announce them together. */
+/** Rótulo + controle + erro, ligados por ids para que leitores de tela anunciem tudo junto. */
 export function Field({ label, error, hint, className, children }: FieldProps) {
   const id = useId()
   const messageId = `${id}-message`
@@ -21,7 +21,7 @@ export function Field({ label, error, hint, className, children }: FieldProps) {
     'aria-describedby': error || hint ? messageId : undefined,
   })
   return (
-    // content-start: in a row of fields, a hint under one field must not stretch the others' rows.
+    // content-start: numa linha de campos, a dica sob um deles não pode esticar os outros.
     <div className={cn('grid content-start gap-1.5', className)}>
       <LabelPrimitive.Root htmlFor={id} className="text-sm font-medium text-ink">
         {label}

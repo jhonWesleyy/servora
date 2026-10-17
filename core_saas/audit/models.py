@@ -5,10 +5,10 @@ from common.models import BaseModel
 
 
 class AuditLog(BaseModel):
-    """Append-only trail of critical events.
+    """Trilha só de inclusão dos eventos críticos.
 
-    `tenant` is null for platform-level events (e.g. internal admin actions
-    that are not tied to one company).
+    `tenant` é nulo para eventos da plataforma (ex.: ações do admin interno
+    que não pertencem a uma empresa).
     """
 
     tenant = models.ForeignKey("tenants.Tenant", null=True, blank=True, on_delete=models.PROTECT, related_name="+")

@@ -13,7 +13,7 @@ const buttonVariants = cva(
         secondary: 'border border-rule-strong bg-surface text-ink hover:bg-paper',
         ghost: 'text-graphite hover:bg-ink/5 hover:text-ink',
         danger: 'bg-danger text-on-danger hover:bg-danger/90',
-        // Text action that lines up with form fields (no horizontal padding).
+        // Ação em texto alinhada aos campos do formulário (sem espaçamento horizontal).
         link: 'h-auto px-0 text-brand-fg underline-offset-4 hover:underline',
       },
       size: {
@@ -30,12 +30,13 @@ interface ButtonProps extends ComponentProps<'button'>, VariantProps<typeof butt
   asChild?: boolean
 }
 
+/** Botão padrão; com `asChild` empresta o visual a um link (`<a>` ou `<Link>`). */
 export function Button({ className, variant, size, asChild = false, type = 'button', ...props }: ButtonProps) {
   const Component = asChild ? Slot : 'button'
   return (
     <Component
       type={asChild ? undefined : type}
-      // Link buttons take no size: they sit flush with the text around them.
+      // Botões do tipo link não têm tamanho: ficam rentes ao texto ao redor.
       className={cn(buttonVariants({ variant, size: variant === 'link' ? null : size }), className)}
       {...props}
     />

@@ -8,34 +8,34 @@ import { ErrorMessage, Spinner } from '@/components/ui/feedback'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { useCustomer } from '@/features/customers/api'
-import { ApiError } from '@/lib/api'
-import { formatDateShort, shiftDay, todayIn } from '@/lib/datetime'
+import { ApiError, describeError } from '@/lib/api'
+import { formatDateShort, formatDayShort, shiftDay, todayIn } from '@/lib/datetime'
 import { whatsappHref } from '@/lib/phone'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
+import { useUrlFilters } from '@/lib/useUrlFilters'
 import type { Quote, WorkOrder } from '@/lib/types'
 import { formatMoney } from '@/lib/utils'
 
 import { useDeleteQuote, useQuote, useQuoteAction, useQuotes, useSaveQuote, type QuoteAction } from './api'
 import { DocumentEditor, type ChosenCustomer } from './DocumentEditor'
-import { DocumentList, useListParams } from './DocumentList'
-import { BackLink, ConfirmDialog, DocumentSummary, StatusPill, failure, sentence } from './DocumentParts'
+import { DocumentList } from './DocumentList'
+import { BackLink, ConfirmDialog, DocumentSummary, StatusPill, sentence } from './DocumentParts'
 import { QUOTE_STATUS } from './labels'
 
-/** A day as "12 de out." (date-only values carry no timezone, so noon UTC keeps the day). */
-const shortDay = (day: string, timeZone: string) => formatDateShort(`${day}T12:00:00Z`, timeZone)
 
+/** Lista de orçamentos. */
 export function QuotesPage() {
   const { tenant } = useCurrentTenant()
   const { can } = useTenant()
-  const params = useListParams(QUOTE_STATUS)
-  const query = useQuotes(params.debounced, params.status as Quote['status'] | '')
+  const filters = useUrlFilters(Object.keys(QUOTE_STATUS))
+  const query = useQuotes(filters.debounced, filters.status as Quote['status'] | '')
   return (
     <DocumentList<Quote>
       title="Orçamentos"
       newLabel={can('quotes.manage') ? 'Novo orçamento' : undefined}
       statuses={QUOTE_STATUS}
       statusOf={(quote) => quote.status}
-      params={params}
+      filters={filters}
       query={query}
       emptyMessage="Nenhum orçamento ainda. Crie o primeiro para enviar ao cliente."
       columns={[
@@ -46,7 +46,7 @@ export function QuotesPage() {
             quote.is_expired ? (
               <span className="text-warn">Vencido</span>
             ) : quote.valid_until ? (
-              shortDay(quote.valid_until, tenant.timezone)
+              formatDayShort(quote.valid_until)
             ) : (
               '—'
             ),
@@ -65,12 +65,13 @@ function ValidityField({ value, onChange }: { value: string; onChange: (value: s
   )
 }
 
+/** Novo orçamento (nasce como rascunho, com validade sugerida de 15 dias). */
 export function NewQuotePage() {
   const { tenant } = useCurrentTenant()
   const navigate = useNavigate()
   const toast = useToast()
   const save = useSaveQuote()
-  // Opened from a customer's page: /orcamentos/novo?cliente=<id>.
+  // Aberto pela ficha do cliente: /orcamentos/novo?cliente=<id>.
   const [params] = useSearchParams()
   const customerId = params.get('cliente') ?? ''
   const customer = useCustomer(customerId)
@@ -101,6 +102,7 @@ export function NewQuotePage() {
   )
 }
 
+/** Orçamento: edição enquanto rascunho e as ações de cada situação (enviar, aprovar, recusar, gerar OS). */
 export function QuotePage() {
   const { quoteId = '' } = useParams()
   const quote = useQuote(quoteId)
@@ -122,8 +124,8 @@ export function QuotePage() {
   )
 }
 
-/** Message for the customer, sent from the front desk's own WhatsApp (nothing is sent automatically). */
-export function quoteMessage(quote: Quote, companyName: string, timeZone: string) {
+/** Mensagem para o cliente, enviada pelo WhatsApp da própria recepção (nada é enviado automaticamente). */
+export function quoteMessage(quote: Quote, companyName: string) {
   const lines = quote.items.map(
     (item) => `• ${item.quantity.replace(/\.00$/, '').replace('.', ',')} x ${item.description}: ${formatMoney(item.total ?? 0)}`,
   )
@@ -134,8 +136,8 @@ export function quoteMessage(quote: Quote, companyName: string, timeZone: string
     '',
     ...(Number(quote.discount) > 0 ? [`Desconto: ${formatMoney(quote.discount)}`] : []),
     `Total: ${formatMoney(quote.total)}`,
-    // The short month already ends in a period ("30 de out.").
-    ...(quote.valid_until ? [`Válido até ${shortDay(quote.valid_until, timeZone)}`] : []),
+    // O mês abreviado já termina em ponto ("30 de out.").
+    ...(quote.valid_until ? [`Válido até ${formatDayShort(quote.valid_until)}`] : []),
     ...(quote.notes ? ['', quote.notes] : []),
   ].join('\n')
 }
@@ -165,13 +167,13 @@ function QuoteDetail({ quote }: { quote: Quote }) {
     }
   }
   const tryRun = (action: QuoteAction, message: string) =>
-    run(action, message).catch((exception: unknown) => toast({ tone: 'error', message: failure(exception) }))
+    run(action, message).catch((exception: unknown) => toast({ tone: 'error', message: describeError(exception) }))
 
   const dates = [
     `Criado em ${formatDateShort(quote.created_at, timeZone)}`,
     quote.sent_at && `enviado em ${formatDateShort(quote.sent_at, timeZone)}`,
     quote.decided_at && `${quote.status === 'rejected' ? 'recusado' : 'aprovado'} em ${formatDateShort(quote.decided_at, timeZone)}`,
-    quote.valid_until && `válido até ${shortDay(quote.valid_until, timeZone)}`,
+    quote.valid_until && `válido até ${formatDayShort(quote.valid_until)}`,
   ].filter(Boolean)
 
   return (
@@ -194,16 +196,17 @@ function QuoteDetail({ quote }: { quote: Quote }) {
 
         <div className="flex flex-wrap gap-2">
           {(quote.status === 'sent' || quote.status === 'approved') && (
-            <a
-              href={`${quote.customer_phone ? whatsappHref(quote.customer_phone) : 'https://wa.me/'}?text=${encodeURIComponent(quoteMessage(quote, tenant.name, timeZone))}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-rule-strong bg-surface px-3.5 text-sm font-medium hover:bg-paper [&_svg]:size-4"
-            >
-              <MessageCircle aria-hidden />
-              Enviar pelo WhatsApp
-              <span className="sr-only">(abre em nova aba)</span>
-            </a>
+            <Button asChild variant="secondary">
+              <a
+                href={`${quote.customer_phone ? whatsappHref(quote.customer_phone) : 'https://wa.me/'}?text=${encodeURIComponent(quoteMessage(quote, tenant.name))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MessageCircle aria-hidden />
+                Enviar pelo WhatsApp
+                <span className="sr-only">(abre em nova aba)</span>
+              </a>
+            </Button>
           )}
           {manage && quote.status === 'draft' && (
             <>
@@ -243,12 +246,9 @@ function QuoteDetail({ quote }: { quote: Quote }) {
             </Button>
           )}
           {quote.work_order && (
-            <Link
-              to={`/ordens/${quote.work_order}`}
-              className="inline-flex h-9 items-center rounded-md border border-rule-strong bg-surface px-3.5 text-sm font-medium hover:bg-paper"
-            >
-              Ver OS #{quote.work_order_number}
-            </Link>
+            <Button asChild variant="secondary">
+              <Link to={`/ordens/${quote.work_order}`}>Ver OS #{quote.work_order_number}</Link>
+            </Button>
           )}
         </div>
       </header>

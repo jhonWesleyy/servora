@@ -6,13 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { ErrorMessage, Spinner } from '@/components/ui/feedback'
 import { Input } from '@/components/ui/input'
-import { ROLE_LABELS } from '@/features/tenants/SelectTenantPage'
+import { ROLE_LABELS } from '@/lib/roles'
 import { ApiError, api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import type { InvitationPreview } from '@/lib/types'
 
-/** /convite/:token: create an account (or confirm an existing one) and join the company. */
+/** /convite/:token: cria a conta (ou confirma uma existente) e entra na empresa. */
 export function AcceptInvitationPage() {
   const { token = '' } = useParams()
   const preview = useQuery({

@@ -1,47 +1,39 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+/**
+ * Dados de orçamentos e ordens de serviço. Os dois são "documentos com itens"
+ * na API (`PricedDocument`): mesma forma de listar, buscar e salvar.
+ */
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 
-import { api } from '@/lib/api'
-import { useTenant } from '@/lib/tenant'
+import { api, nextPageParam } from '@/lib/api'
+import { useInvalidateTenantData, useTenantKey } from '@/lib/tenantQuery'
 import type { LineItem, Page, Quote, QuoteStatus, WorkOrder, WorkOrderStatus } from '@/lib/types'
 
 type Kind = 'quotes' | 'work-orders'
 
-function useTenantId() {
-  return useTenant().membership?.tenant_id
-}
-
-function nextPage(page: Page<unknown>) {
-  return page.next ? Number(new URL(page.next, window.location.origin).searchParams.get('page')) : undefined
-}
-
 function useDocuments<T>(kind: Kind, search: string, status: string) {
   const q = search.trim()
   return useInfiniteQuery({
-    queryKey: [useTenantId(), kind, 'list', q, status],
+    queryKey: useTenantKey(kind, 'list', q, status),
     queryFn: ({ pageParam }) =>
       api<Page<T>>(`/${kind}/`, { query: { q: q || undefined, status: status || undefined, page: pageParam } }),
     initialPageParam: 1,
-    getNextPageParam: nextPage,
+    getNextPageParam: nextPageParam,
     placeholderData: keepPreviousData,
   })
 }
 
 function useDocument<T>(kind: Kind, id: string) {
   return useQuery({
-    queryKey: [useTenantId(), kind, 'detail', id],
+    queryKey: useTenantKey(kind, 'detail', id),
     queryFn: () => api<T>(`/${kind}/${id}/`),
     enabled: !!id,
   })
 }
 
-/** Quotes, work orders and customer pages all show document data: refresh them together. */
+/** Orçamentos, OS e a ficha do cliente mostram os mesmos documentos: recarregam juntos. */
 function useInvalidateDocuments() {
-  const queryClient = useQueryClient()
-  const tenantId = useTenantId()
-  return () =>
-    Promise.all(
-      ['quotes', 'work-orders', 'customers'].map((group) => queryClient.invalidateQueries({ queryKey: [tenantId, group] })),
-    )
+  const invalidate = useInvalidateTenantData()
+  return () => invalidate('quotes', 'work-orders', 'customers')
 }
 
 export interface DocumentInput {
@@ -51,7 +43,7 @@ export interface DocumentInput {
   items: LineItem[]
 }
 
-// --- Quotes ---------------------------------------------------------------
+// --- Orçamentos ---------------------------------------------------------------
 
 export const useQuotes = (search: string, status: QuoteStatus | '') => useDocuments<Quote>('quotes', search, status)
 export const useQuote = (id: string) => useDocument<Quote>('quotes', id)
@@ -72,7 +64,7 @@ export type QuoteAction = 'send' | 'approve' | 'reject' | 'revise' | 'convert'
 export function useQuoteAction() {
   const invalidate = useInvalidateDocuments()
   return useMutation({
-    // `convert` answers with the new work order, the others with the quote.
+    // `convert` responde com a OS criada; as outras ações, com o próprio orçamento.
     mutationFn: ({ id, action, reason }: { id: string; action: QuoteAction; reason?: string }) =>
       api<Quote | WorkOrder>(`/quotes/${id}/${action}/`, { method: 'POST', body: action === 'reject' ? { reason } : {} }),
     onSuccess: invalidate,
@@ -87,7 +79,7 @@ export function useDeleteQuote() {
   })
 }
 
-// --- Work orders ----------------------------------------------------------
+// --- Ordens de serviço ----------------------------------------------------------
 
 export const useWorkOrders = (search: string, status: WorkOrderStatus | '') =>
   useDocuments<WorkOrder>('work-orders', search, status)
@@ -117,16 +109,15 @@ export function useWorkOrderAction() {
   })
 }
 
-/** A customer's latest quotes and work orders, for their page. */
+/** Últimos orçamentos e OS de um cliente, para a ficha dele. */
 export function useCustomerDocuments(customerId: string, enabled: { quotes: boolean; workOrders: boolean }) {
-  const tenantId = useTenantId()
   const quotes = useQuery({
-    queryKey: [tenantId, 'quotes', 'customer', customerId],
+    queryKey: useTenantKey('quotes', 'customer', customerId),
     queryFn: () => api<Page<Quote>>('/quotes/', { query: { customer: customerId, page_size: 10 } }),
     enabled: enabled.quotes,
   })
   const workOrders = useQuery({
-    queryKey: [tenantId, 'work-orders', 'customer', customerId],
+    queryKey: useTenantKey('work-orders', 'customer', customerId),
     queryFn: () => api<Page<WorkOrder>>('/work-orders/', { query: { customer: customerId, page_size: 10 } }),
     enabled: enabled.workOrders,
   })

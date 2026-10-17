@@ -96,9 +96,9 @@ class WorkOrderViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """No delete: use `cancel`. Filters: `status`, `customer`, `assigned_to`, `q`.
+    """Sem exclusão: use `cancel`. Filtros: `status`, `customer`, `assigned_to`, `q`.
 
-    Actions (optional `{"note"}`): `start` (also resumes), `hold`, `complete`, `cancel`.
+    Ações (com `{"note"}` opcional): `start` (também retoma), `hold`, `complete`, `cancel`.
     """
 
     queryset = WorkOrder.objects.select_related("customer", "assigned_to", "quote").prefetch_related(

@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 
+import { EmptyState } from '@/components/ui/feedback'
 import { formatDateShort } from '@/lib/datetime'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import { formatMoney } from '@/lib/utils'
@@ -8,7 +9,7 @@ import { useCustomerDocuments } from './api'
 import { StatusPill } from './DocumentParts'
 import { QUOTE_STATUS, WORK_ORDER_STATUS } from './labels'
 
-/** Latest quotes and work orders on the customer's page, with shortcuts to create new ones. */
+/** Últimos orçamentos e OS na ficha do cliente, com atalhos para criar novos. */
 export function CustomerDocuments({ customerId }: { customerId: string }) {
   const { tenant } = useCurrentTenant()
   const { can } = useTenant()
@@ -55,9 +56,7 @@ export function CustomerDocuments({ customerId }: { customerId: string }) {
         </div>
       </div>
       {quotes.isPending && workOrders.isPending ? null : rows.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-dashed border-rule-strong bg-surface px-4 py-6 text-center text-sm text-graphite">
-          Nenhum orçamento ou ordem de serviço.
-        </p>
+<EmptyState className="mt-3 py-6">Nenhum orçamento ou ordem de serviço.</EmptyState>
       ) : (
         <ul className="mt-3 divide-y divide-rule rounded-lg border border-rule bg-surface">
           {rows.map((row) => (
