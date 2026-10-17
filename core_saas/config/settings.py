@@ -83,6 +83,20 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
 
+# Redis guarda cache e contadores de throttle compartilhados entre processos.
+# Sem REDIS_URL (ex.: um teste rápido), cai no cache em memória de cada processo.
+REDIS_URL = env.str("REDIS_URL", default="")
+CACHES = {
+    "default": (
+        {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL, "KEY_PREFIX": "core"}
+        if REDIS_URL
+        else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    )
+}
+
+# Endereço público do painel: monta os links enviados a clientes (ex.: confirmação de horário).
+PUBLIC_APP_URL = env.str("PUBLIC_APP_URL", default="http://localhost:5173").rstrip("/")
+
 AUTH_USER_MODEL = "identity.User"
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -126,6 +140,7 @@ REST_FRAMEWORK = {
         "auth_login": env.str("DJANGO_THROTTLE_LOGIN", default="10/min"),
         "auth_refresh": env.str("DJANGO_THROTTLE_REFRESH", default="30/min"),
         "auth_invitation": env.str("DJANGO_THROTTLE_INVITATION", default="20/min"),
+        "public_confirmation": env.str("DJANGO_THROTTLE_PUBLIC_CONFIRMATION", default="30/min"),
     },
 }
 

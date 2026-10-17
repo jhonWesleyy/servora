@@ -8,13 +8,14 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.automations.confirmations import handle_reply
 from app.channels.base import ChannelAdapter, InboundEvent, InboundMessage
 from app.channels.models import ChannelAccount
-from app.conversations.models import Conversation, ConversationStatus, Direction, Message
+from app.conversations.models import Direction, Message
+from app.conversations.service import upsert_conversation
 from app.core_client import CoreClient, CoreError
 from app.integration_logs.models import EventStatus, WebhookEvent
 
@@ -82,26 +83,7 @@ async def _ingest_message(
     adapter: ChannelAdapter,
     message: InboundMessage,
 ) -> None:
-    # Upsert, para duas primeiras mensagens do mesmo contato chegando juntas não colidirem.
-    await session.execute(
-        insert(Conversation)
-        .values(
-            tenant_id=account.tenant_id,
-            channel_account_id=account.id,
-            contact_external_id=message.contact_external_id,
-            contact_name=message.contact_name,
-        )
-        .on_conflict_do_nothing(index_elements=["channel_account_id", "contact_external_id"])
-    )
-    conversation = await session.scalar(
-        select(Conversation).where(
-            Conversation.channel_account_id == account.id,
-            Conversation.contact_external_id == message.contact_external_id,
-        )
-    )
-    assert conversation is not None  # o upsert acima garante a linha
-    if conversation.status == ConversationStatus.CLOSED:
-        conversation.status = ConversationStatus.OPEN
+    conversation = await upsert_conversation(session, account, message.contact_external_id, message.contact_name)
 
     if conversation.customer_id is None and adapter.contact_is_phone:
         try:
@@ -121,7 +103,7 @@ async def _ingest_message(
         conversation.last_message_at = message.sent_at
     await session.flush()
 
-    await session.execute(
+    inserted = await session.scalar(
         insert(Message)
         .values(
             tenant_id=account.tenant_id,
@@ -133,5 +115,9 @@ async def _ingest_message(
             sent_at=message.sent_at,
         )
         .on_conflict_do_nothing(index_elements=["conversation_id", "direction", "external_id"])
+        .returning(Message.id)
     )
-    # Próximos passos (fases 2 e 3): automações, política de IA e transferência para humano.
+    # Mensagem repetida (o provedor reenviou) não dispara automação de novo.
+    if inserted is not None:
+        await handle_reply(session, core, account, conversation, message.text)
+    # Próximos passos (fase 3): política de IA e transferência para humano.

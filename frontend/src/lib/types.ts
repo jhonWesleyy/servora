@@ -112,6 +112,26 @@ export interface Appointment {
   confirmed_at: string | null
   cancelled_at: string | null
   cancellation_reason: string
+  /** Quando a automação pediu a confirmação ao cliente (null se ainda não pediu). */
+  confirmation_requested_at: string | null
+}
+
+/** Horário na tela "Confirmações", com o link público que o cliente usa para responder. */
+export interface ConfirmationRow extends Appointment {
+  confirmation_url: string
+}
+
+/** O que a página pública do link mostra (sem dados sensíveis do cliente). */
+export interface PublicAppointment {
+  business_name: string
+  customer_first_name: string
+  service: string
+  professional: string
+  starts_at: string
+  ends_at: string
+  timezone: string
+  status: AppointmentStatus
+  can_respond: boolean
 }
 
 export interface Slot {

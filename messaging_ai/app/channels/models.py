@@ -32,4 +32,7 @@ class ChannelAccount(TimestampMixin, Base):
     external_account_id: Mapped[str | None] = mapped_column(String(100))
     webhook_key: Mapped[str] = mapped_column(String(64), unique=True)
     webhook_secret: Mapped[str] = mapped_column(EncryptedString(255))
+    # Canal genérico: para onde as mensagens de saída são entregues (POST assinado com o mesmo
+    # segredo). Sem endereço, a conta só recebe; as mensagens de saída ficam como não entregáveis.
+    outbound_url: Mapped[str | None] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(default=True)

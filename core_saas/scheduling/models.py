@@ -130,6 +130,8 @@ class Appointment(TenantScopedModel):
     confirmed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancellation_reason = models.CharField(max_length=200, blank=True)
+    # Quando a automação de confirmação pediu a confirmação ao cliente (uma vez por horário).
+    confirmation_requested_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["starts_at"]

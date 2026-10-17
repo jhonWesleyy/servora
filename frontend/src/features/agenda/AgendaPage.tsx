@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarCheck2, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/feedback'
@@ -230,6 +230,14 @@ export function AgendaPage() {
             onChange={(event) => isValidDay(event.target.value) && goTo(event.target.value)}
             className="w-auto"
           />
+          {can('scheduling.manage') && (
+            <Button asChild variant="secondary">
+              <Link to="/confirmacoes">
+                <CalendarCheck2 aria-hidden />
+                Confirmações
+              </Link>
+            </Button>
+          )}
           <Button
             onClick={() => setNewDefaults({ day })}
             disabled={loading || failed}

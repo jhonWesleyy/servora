@@ -12,6 +12,9 @@ Desenvolvido por [@jhonWesleyy](https://github.com/jhonWesleyy).
 - **Agenda** do dia (grade por profissional) e da semana, com horários livres calculados
   pelo servidor, remarcação, confirmação, falta, cancelamento com "Desfazer", sugestão do
   próximo horário livre e atalhos de teclado.
+- **Confirmações automáticas**: um dia antes, o cliente recebe o pedido de confirmação com um
+  link para confirmar ou cancelar; a resposta "SIM"/"NÃO" pela conversa também vale. A
+  recepção acompanha tudo na tela "Confirmações" e cobra quem não respondeu pelo WhatsApp.
 - **Clientes**: busca, cadastro, histórico de horários, orçamentos e OS de cada cliente e
   registro de consentimento de comunicação por canal (LGPD).
 - **Orçamentos** com itens, desconto, validade e envio do resumo pelo WhatsApp; um
@@ -62,12 +65,15 @@ Detalhes em [`docs/architecture.md`](docs/architecture.md) e nas decisões regis
   num cookie httpOnly, é trocado a cada uso e invalidado ao sair.
 - **Auditoria** dos eventos críticos (login, mudanças de acesso, consentimentos, situações
   de horários, orçamentos e OS).
+- **Automação com fila de saída**: mensagens são gravadas na mesma transação e entregues por
+  um worker com novas tentativas; a automação nunca altera a agenda sozinha, pede ao Core
+  ([ADR 0005](docs/adr/0005-confirmacoes-automaticas-redis.md)).
 - **Convites por link de uso único** (o banco guarda só o hash do token), com as regras de
   quem pode dar ou tirar acesso de quem ([ADR 0004](docs/adr/0004-convites-por-link.md)).
 
 ## Como rodar localmente
 
-Pré-requisitos: Docker, [uv](https://docs.astral.sh/uv/) (Python 3.14) e Node.js.
+Pré-requisitos: Docker (PostgreSQL e Redis), [uv](https://docs.astral.sh/uv/) (Python 3.14) e Node.js.
 
 ```bash
 # 1. Banco de dados (na raiz do repositório)
@@ -92,6 +98,7 @@ cp .env.example .env            # INTERNAL_SERVICE_TOKEN igual ao do core_saas/.
 uv sync
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload --port 8001
+uv run arq app.worker.WorkerSettings   # worker: pedidos de confirmação e entrega de mensagens
 ```
 
 Logins de demonstração (senha `demo-atendepro`):
@@ -133,9 +140,9 @@ docs/             arquitetura e ADRs
 
 ## Roteiro
 
-1. **Fase 1** (atual): Core, esqueleto do Messaging, contratos internos e o painel web.
-2. **Fase 2**: Redis (filas, rate limit, tarefas), confirmações automáticas de horário,
-   chat interno e envio de e-mail (inclui confirmação de endereço nos convites).
+1. **Fase 1** (concluída): Core, esqueleto do Messaging, contratos internos e o painel web.
+2. **Fase 2** (em andamento): Redis, worker e confirmações automáticas já prontos; faltam o
+   chat interno e o envio de e-mail (inclui confirmação de endereço nos convites).
 3. **Fase 3**: integração real com WhatsApp e Instagram, políticas de IA por empresa e
    transferência para atendimento humano.
 4. **Fase 4**: cobrança recorrente e observabilidade avançada.

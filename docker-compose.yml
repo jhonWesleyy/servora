@@ -16,5 +16,19 @@ services:
       timeout: 3s
       retries: 10
 
+  # Filas, cache, rate limit e tarefas agendadas. Nunca é fonte da verdade dos dados de negócio.
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   postgres_data:
+  redis_data:

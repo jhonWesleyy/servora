@@ -12,7 +12,7 @@ Code identifiers stay in English. **Comments, docstrings and user-facing copy ar
 
 ## Commands
 
-Postgres runs via Docker Compose at the repo root (one cluster, one database per service; `docker/postgres/init.sql` creates the messaging databases on a fresh volume). Both services use `uv` with Python 3.14 and each needs its own `.env` (copy `.env.example`); `INTERNAL_SERVICE_TOKEN` must match in both.
+Postgres and Redis run via Docker Compose at the repo root (one cluster, one database per service; `docker/postgres/init.sql` creates the messaging databases on a fresh volume). Both services use `uv` with Python 3.14 and each needs its own `.env` (copy `.env.example`); `INTERNAL_SERVICE_TOKEN` must match in both.
 
 ### Django Core (`core_saas/`, Django 5.2 LTS)
 
@@ -38,7 +38,8 @@ uv run alembic check                                # models vs migrations
 uv run pytest                                       # uses atendepro_messaging_test (schema built from models)
 uv run pytest tests/test_webhooks.py::test_duplicate_event_is_ingested_once
 uv run ruff check . && uv run ruff format .
-uv run python -m app.cli create-channel-account --tenant-id <uuid> --name "..."   # prints webhook URL + HMAC secret
+uv run python -m app.cli create-channel-account --tenant-id <uuid> --name "..." [--outbound-url URL]   # prints webhook URL + HMAC secret
+uv run arq app.worker.WorkerSettings              # background worker (needs Redis): confirmation requests + outbox delivery
 ```
 
 ### Frontend (`frontend/`, React + TypeScript + Vite)
@@ -68,7 +69,8 @@ Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (
 - Record critical events with `audit.services.record(action, target=..., changes=..., request=...)`; `AuditLog` is read-only in the admin.
 - API is versioned under `/api/v1/`.
 - Auth (`identity/auth.py`, simplejwt): `POST auth/login/` returns `{"access"}` (15 min; SPA keeps it in memory, sends `Authorization: Bearer`) and sets the refresh token **only** as an httpOnly cookie scoped to `/api/v1/auth/`; `auth/refresh/` rotates it (old one blacklisted), `auth/logout/` blacklists it. The SPA must call with `credentials: "include"` and refresh on page load / on 401. Login is throttled (`auth_login` scope) and audited, including failures. Session auth and `/api-auth/` exist only when `DEBUG` (browsable API). CORS origins come from `DJANGO_CORS_ALLOWED_ORIGINS`; `X-Tenant-ID` is an allowed header.
-- Internal API for other services lives in `integrations/internal.py`, mounted at `/internal/v1/` (not under `/api/v1/`): `InternalAPIView` authenticates with the shared `INTERNAL_SERVICE_TOKEN`, never user JWTs; callers pass `tenant_id` explicitly. Current contract: `POST customers/resolve/` (find by phone or create lead, audited).
+- Appointment confirmation (ADR 0005): `scheduling/confirmations.py` is the only place that claims due requests (2–24 h ahead, once, `skip_locked`) and applies customer answers (`respond`, audited with `by: customer` and `via`). Public link `/api/v1/public/appointments/<signed token>/` (+ `confirm/`, `cancel/`), throttled; the front desk list is `GET /scheduling/appointments/confirmations/?date=` (needs `scheduling.manage`). Cache/throttle use Redis when `REDIS_URL` is set (tests force locmem in conftest); `PUBLIC_APP_URL` builds customer links.
+- Internal API for other services lives in `integrations/internal.py`, mounted at `/internal/v1/` (not under `/api/v1/`): `InternalAPIView` authenticates with the shared `INTERNAL_SERVICE_TOKEN`, never user JWTs; callers pass `tenant_id` explicitly. Current contract: `POST customers/resolve/` (find by phone or create lead, audited), `POST confirmations/due/` and `POST confirmations/respond/`.
 - Every change to tenant isolation needs a test proving cross-tenant access fails (see `tenants/tests.py`).
 
 ## Messaging & AI conventions (`messaging_ai/`)
@@ -76,7 +78,8 @@ Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (
 - Package `app/`, one subpackage per module from `docs/architecture.md` as it becomes needed (currently `channels`, `conversations`, `integration_logs`, `webhooks`). Import every model in `app/models.py` so Alembic/tests see it.
 - Own database (`atendepro_messaging`); Core data (`tenant_id`, `customer_id`) are plain UUID columns, no cross-DB FKs. Anything owned by the Core goes through `app/core_client.py` (`CoreClient`, `CoreDep`); it raises `CoreError`, and callers must degrade gracefully (never drop an inbound message because the Core is down).
 - Webhooks: `POST /webhooks/{webhook_key}` → `ChannelAccount` (gives `tenant_id`) → adapter verifies HMAC → adapter parses to `InboundEvent`s → `webhooks/service.py::ingest_events`. Idempotency via unique `(channel_account_id, external_event_id)` with `ON CONFLICT DO NOTHING`; each event is processed in a savepoint and logged in `webhook_events`. Unauthenticated requests store nothing.
-- New channels implement the `ChannelAdapter` protocol (`app/channels/base.py`) and register in `app/channels/registry.py`; accounts of unregistered channels answer 501. Only `generic` exists now.
+- Outbound messages use the outbox: `delivery.service.queue_message` stores them `queued` in the same transaction; the arq worker (`app/worker.py`) delivers with retries and logs each try in `delivery_attempts`. Automations live in `app/automations/` (confirmations: request text, SIM/NÃO parsing, consent per channel) and never change Core data except through its internal API. Webhooks are rate-limited per URL key in Redis (`app/ratelimit.py`, fails open; off when `REDIS_URL` is empty).
+- New channels implement the `ChannelAdapter` protocol (`verify_signature`, `parse`, `send`) (`app/channels/base.py`) and register in `app/channels/registry.py`; accounts of unregistered channels answer 501. Only `generic` exists now.
 - Channel secrets use the `EncryptedString` column type (Fernet, `ENCRYPTION_KEY`); `migrations/env.py` renders it as `sa.String` so migrations don't import app types.
 - Dependencies use `Annotated` aliases (`SessionDep`, `CoreDep`). Tests override `get_core_client` with a fake; `tests/conftest.py` sets env vars before importing `app` because the engine is created at import time.
 
@@ -94,13 +97,14 @@ Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (
 - Customers live in `features/customers/` under `/clientes` (search and status filter kept in the URL, detail page with summary, history, data form and LGPD consents). The customer list annotates `last_visit_at` / `next_appointment_at`; appointments accept `ordering=-starts_at` for history. Granting consent always records how it was obtained (`source`). Route guards use `src/components/RequirePermission.tsx`.
 - Quotes and work orders live in `features/documents/` under `/orcamentos` and `/ordens` (shared `DocumentList` with search/status in the URL via `useListParams`, shared `DocumentEditor` for customer + items + discount; totals there are only a preview, the API computes the real ones). Actions follow the API's status machines; a draft is the only editable quote, a closed work order is read-only. `?cliente=<id>` pre-fills the customer (links from the customer page). Both APIs accept `q` (number, customer name, or phone from 4 digits) and return `customer_name`/`customer_phone` plus cross numbers (`work_order_number`, `quote_number`).
 - Confirm actions with `useToast()` (`src/components/ui/toast.tsx`); route failures render `src/app/RouteError.tsx`. Below 768px the agenda renders `AgendaList` instead of the grid (`useMediaQuery`). The agenda has a day and a week view (`?visao=semana`, `features/agenda/WeekView.tsx`, weeks start Monday); `?dia=` anchors both. Shortcuts (N, ←/→ by day or week, H, D/S to switch view) are ignored while typing or with a dialog open. When a day has no free slot, the new-appointment dialog offers the earliest one from `GET /scheduling/availability/next/` (`services.next_slot`, up to 60 days ahead).
+- `/confirmacoes` (front desk confirmations, `features/agenda/ConfirmationsPage.tsx`) and the public `/confirmar/:token` page (`features/public/`) work with the signed links.
 - Copy is pt-BR, sentence case, active voice; errors say what happened and what to do.
 
 ## Design docs
 
 Source of truth for design (written in Portuguese):
 - `docs/architecture.md` — full architecture, module breakdown, service boundaries, multi-tenancy, LGPD, AI policy, phased roadmap.
-- `docs/adr/` — Architecture Decision Records. `0001` records the hybrid Django + FastAPI decision; `0002` the per-service database, internal API contract and service token; `0003` the React + Vite SPA (vs Next.js); `0004` team invitations by one-time link. Record new significant decisions as new numbered ADRs in the same format (Status / Contexto / Decisao / Consequencias / Alternativas).
+- `docs/adr/` — Architecture Decision Records. `0001` records the hybrid Django + FastAPI decision; `0002` the per-service database, internal API contract and service token; `0003` the React + Vite SPA (vs Next.js); `0004` team invitations by one-time link; `0005` automatic confirmations (Redis, arq, outbox, signed link). Record new significant decisions as new numbered ADRs in the same format (Status / Contexto / Decisao / Consequencias / Alternativas).
 
 ## Planned architecture
 

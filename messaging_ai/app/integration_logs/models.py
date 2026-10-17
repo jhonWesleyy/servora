@@ -16,6 +16,20 @@ class EventStatus(StrEnum):
     FAILED = "failed"
 
 
+class DeliveryAttempt(TimestampMixin, Base):
+    """Cada tentativa de entregar uma mensagem de saída: o log técnico do envio."""
+
+    __tablename__ = "delivery_attempts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("messages.id"), index=True)
+    attempt: Mapped[int]
+    success: Mapped[bool]
+    status_code: Mapped[int | None]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class WebhookEvent(TimestampMixin, Base):
     """Todo evento recebido e autenticado: registro técnico e chave de idempotência.
 

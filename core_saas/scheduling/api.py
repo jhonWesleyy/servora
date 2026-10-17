@@ -1,15 +1,20 @@
+from datetime import timedelta
+
 from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from audit.services import record
+from common.dates import start_of_day
 from common.serializers import TenantPrimaryKeyRelatedField
 from common.views import TenantAPIMixin, TenantScopedMixin, date_param, requested_period, uuid_param
 from crm.models import Customer
 from identity.models import Membership
+from permissions.roles import role_has_permission
+from scheduling.confirmations import OPEN_STATUSES, confirmation_url
 from scheduling.models import Appointment, AppointmentStatus, Professional, Service, TimeOff, WorkingHours
 from scheduling.services import NEXT_SLOT_SEARCH_DAYS, available_slots, booking_conflict_guard, check_slot, next_slot
 
@@ -228,6 +233,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "confirmed_at",
             "cancelled_at",
             "cancellation_reason",
+            "confirmation_requested_at",
             "created_at",
         ]
         read_only_fields = [
@@ -237,6 +243,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "confirmed_at",
             "cancelled_at",
             "cancellation_reason",
+            "confirmation_requested_at",
             "created_at",
         ]
 
@@ -319,6 +326,30 @@ class AppointmentViewSet(
             request=self.request,
         )
         return Response(self.get_serializer(appointment).data)
+
+    @action(detail=False, methods=["get"])
+    def confirmations(self, request):
+        """Horários em aberto de um dia (`?date=`, padrão: amanhã) com o link de confirmação
+        de cada um, para a recepção enviar pelo WhatsApp. O link permite cancelar, então
+        exige a permissão de gerenciar a agenda, não só a de ver."""
+        if not role_has_permission(request.membership.role, MANAGE):
+            raise PermissionDenied("Seu papel não permite enviar confirmações.")
+        tz = request.tenant.tzinfo
+        day = date_param(request, "date") or (timezone.now().astimezone(tz).date() + timedelta(days=1))
+        start = start_of_day(day, tz)
+        appointments = (
+            self.get_queryset()
+            .filter(status__in=OPEN_STATUSES, starts_at__gte=start, starts_at__lt=start + timedelta(days=1))
+            .order_by("starts_at")
+        )
+        rows = [
+            {
+                **AppointmentSerializer(a, context=self.get_serializer_context()).data,
+                "confirmation_url": confirmation_url(a),
+            }
+            for a in appointments
+        ]
+        return Response({"date": day, "results": rows})
 
     @action(detail=True, methods=["post"])
     def confirm(self, request, pk=None):

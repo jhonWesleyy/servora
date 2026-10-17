@@ -8,7 +8,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
 import { useInvalidateTenantData, useTenantKey } from '@/lib/tenantQuery'
-import type { Appointment, Page, Professional, Service, Slot, TimeOff, WorkingHours } from '@/lib/types'
+import type { Appointment, ConfirmationRow, Page, Professional, Service, Slot, TimeOff, WorkingHours } from '@/lib/types'
 
 /** Listas curtas (catálogo, equipe) vêm inteiras numa página só. */
 const ALL = { page_size: 500 }
@@ -149,5 +149,17 @@ export function useAppointmentAction() {
         body: action === 'cancel' ? { reason: reason ?? '' } : {},
       }),
     onSuccess: invalidate,
+  })
+}
+
+/** Horários em aberto de um dia com o link de confirmação de cada um (tela "Confirmações"). */
+export function useConfirmations(day: string) {
+  return useQuery({
+    queryKey: useTenantKey('appointments', 'confirmations', day),
+    queryFn: () =>
+      api<{ date: string; results: ConfirmationRow[] }>('/scheduling/appointments/confirmations/', {
+        query: { date: day },
+      }),
+    refetchInterval: 60_000, // respostas dos clientes chegam a qualquer momento
   })
 }

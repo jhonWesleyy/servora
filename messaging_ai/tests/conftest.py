@@ -44,11 +44,34 @@ async def _clean_tables():
         await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
 
 
+class FakeConfirmations:
+    """Lado do Core usado pela automação de confirmação."""
+
+    def __init__(self):
+        self.due = []
+        self.responses = []
+        self.answer = "confirmed"  # ou uma exceção (ConfirmationClosed, CoreError) para lançar
+        self.fail = False
+
+    async def claim_due(self):
+        if self.fail:
+            raise CoreError("core down")
+        due, self.due = self.due, []
+        return due
+
+    async def respond(self, **kwargs):
+        self.responses.append(kwargs)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
 class FakeCore:
     def __init__(self):
         self.calls = []
         self.fail = False
         self.customer_id = uuid.uuid4()
+        self.confirmations = FakeConfirmations()
 
     async def resolve_customer(self, **kwargs):
         self.calls.append(kwargs)
@@ -79,7 +102,7 @@ async def session():
 
 @pytest.fixture
 def make_account():
-    async def make(channel=Channel.GENERIC, tenant_id=None, is_active=True):
+    async def make(channel=Channel.GENERIC, tenant_id=None, is_active=True, outbound_url=None):
         account = ChannelAccount(
             tenant_id=tenant_id or uuid.uuid4(),
             channel=channel,
@@ -87,6 +110,7 @@ def make_account():
             webhook_key=uuid.uuid4().hex,
             webhook_secret=SECRET,
             is_active=is_active,
+            outbound_url=outbound_url,
         )
         async with SessionLocal() as s:
             s.add(account)

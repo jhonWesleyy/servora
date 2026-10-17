@@ -3,6 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, TimestampMixin
@@ -37,7 +38,27 @@ class Direction(StrEnum):
     OUTBOUND = "outbound"
 
 
+class DeliveryStatus(StrEnum):
+    """Situação de uma mensagem. As de saída nascem `queued` e o worker as entrega (outbox)."""
+
+    RECEIVED = "received"  # entrada: chegou pelo webhook
+    QUEUED = "queued"  # saída: aguardando entrega (ou nova tentativa)
+    SENT = "sent"
+    FAILED = "failed"  # esgotou as tentativas
+    UNDELIVERABLE = "undeliverable"  # o canal não tem como entregar (ex.: sem endereço de saída)
+
+
+class MessageKind(StrEnum):
+    """Para que serve uma mensagem de saída; as automações acham as suas por aqui."""
+
+    CONFIRMATION_REQUEST = "confirmation_request"
+    CONFIRMATION_REPLY = "confirmation_reply"
+
+
 class Message(TimestampMixin, Base):
+    """Mensagem recebida ou enviada. As de saída funcionam como fila (padrão outbox):
+    gravadas na mesma transação que as criou e entregues depois pelo worker, com retentativas."""
+
     __tablename__ = "messages"
     __table_args__ = (UniqueConstraint("conversation_id", "direction", "external_id"),)
 
@@ -48,4 +69,12 @@ class Message(TimestampMixin, Base):
     external_id: Mapped[str] = mapped_column(String(150))
     content_type: Mapped[str] = mapped_column(String(20), default="text")
     text: Mapped[str | None] = mapped_column(Text)
-    sent_at: Mapped[datetime]
+    # Entrada: horário informado pelo provedor. Saída: quando foi entregue (nulo até lá).
+    sent_at: Mapped[datetime | None]
+    status: Mapped[str] = mapped_column(String(15), default=DeliveryStatus.RECEIVED, server_default="received")
+    kind: Mapped[str | None] = mapped_column(String(30))
+    # Dados da automação que gerou a mensagem (ex.: `appointment_id`, `answered`).
+    meta: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    next_attempt_at: Mapped[datetime | None] = mapped_column(index=True)
+    last_error: Mapped[str | None] = mapped_column(Text)

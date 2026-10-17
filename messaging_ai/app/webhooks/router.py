@@ -25,6 +25,9 @@ async def receive_webhook(
     session: SessionDep,
     core: CoreDep,
 ):
+    # Limite por URL antes de qualquer consulta ao banco: protege também contra chaves inventadas.
+    if not await request.app.state.webhook_limiter.allow(f"webhook:{webhook_key}"):
+        raise HTTPException(status_code=429, detail="Muitas requisições. Tente de novo em instantes.")
     # A empresa vem da conta por trás da chave na URL, nunca do payload.
     account = await session.scalar(
         select(ChannelAccount).where(ChannelAccount.webhook_key == webhook_key, ChannelAccount.is_active)

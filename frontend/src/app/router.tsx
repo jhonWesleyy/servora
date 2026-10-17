@@ -55,6 +55,13 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       {
+        // Página do cliente final (sem login): confirmar ou cancelar pelo link recebido.
+        path: '/confirmar/:token',
+        lazy: async () => ({
+          Component: (await import('@/features/public/ConfirmAppointmentPage')).ConfirmAppointmentPage,
+        }),
+      },
+      {
         // Funciona com ou sem login: aceitar o convite entra como a pessoa convidada.
         path: '/convite/:token',
         lazy: async () => ({ Component: (await import('@/features/auth/AcceptInvitationPage')).AcceptInvitationPage }),
@@ -85,6 +92,10 @@ export const router = createBrowserRouter([
                   {
                     path: '/clientes/:customerId',
                     lazy: customers((m) => m.CustomerRoute),
+                  },
+                  {
+                    path: '/confirmacoes',
+                    lazy: async () => ({ Component: (await import('@/features/agenda/routes')).ConfirmationsRoute }),
                   },
                   { path: '/orcamentos', lazy: documents((m) => m.QuotesRoute) },
                   { path: '/orcamentos/novo', lazy: documents((m) => m.NewQuoteRoute) },

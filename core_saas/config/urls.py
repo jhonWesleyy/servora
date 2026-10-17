@@ -6,6 +6,8 @@ from rest_framework.routers import DefaultRouter
 
 from identity.api import InvitationViewSet, MemberViewSet, MeView
 from identity.auth import AcceptInvitationView, InvitationView, LoginView, LogoutView, RefreshView
+from scheduling.confirmations import Response as ConfirmationResponse
+from scheduling.public import PublicConfirmationView, PublicRespondView
 from tenants.api import CurrentTenantView
 
 router = DefaultRouter()
@@ -18,6 +20,18 @@ api_v1 = [
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/invitations/<str:token>/", InvitationView.as_view(), name="auth-invitation"),
     path("auth/invitations/<str:token>/accept/", AcceptInvitationView.as_view(), name="auth-invitation-accept"),
+    # Cliente final, sem login: confirmar ou cancelar pelo link recebido.
+    path("public/appointments/<str:token>/", PublicConfirmationView.as_view(), name="public-appointment"),
+    path(
+        "public/appointments/<str:token>/confirm/",
+        PublicRespondView.as_view(response_kind=ConfirmationResponse.CONFIRM),
+        name="public-appointment-confirm",
+    ),
+    path(
+        "public/appointments/<str:token>/cancel/",
+        PublicRespondView.as_view(response_kind=ConfirmationResponse.CANCEL),
+        name="public-appointment-cancel",
+    ),
     path("me/", MeView.as_view(), name="me"),
     path("tenant/", CurrentTenantView.as_view(), name="current-tenant"),
     path("crm/", include("crm.urls")),

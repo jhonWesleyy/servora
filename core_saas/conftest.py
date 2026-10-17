@@ -8,8 +8,10 @@ from tenants.models import Tenant
 
 
 @pytest.fixture(autouse=True)
-def _clear_cache():
-    """Throttle counters live in the cache; don't let them leak between tests."""
+def _clear_cache(settings):
+    """Os testes usam cache em memória (nunca o Redis de desenvolvimento) e o limpam
+    entre um teste e outro, para contadores de throttle não vazarem."""
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     cache.clear()
     yield
     cache.clear()

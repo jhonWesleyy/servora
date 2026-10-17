@@ -27,6 +27,7 @@ const appointment = (id: string, professional: Professional, startsAt: string, c
   confirmed_at: null,
   cancelled_at: null,
   cancellation_reason: '',
+  confirmation_requested_at: null,
 })
 
 // Carlos works Monday to Saturday, Bruno only on Tuesday; nobody on Sunday.

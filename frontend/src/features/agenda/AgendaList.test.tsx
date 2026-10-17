@@ -25,6 +25,7 @@ const appointment = (id: string, professional: Professional, start: string, cust
   confirmed_at: null,
   cancelled_at: null,
   cancellation_reason: '',
+  confirmation_requested_at: null,
 })
 
 describe('AgendaList', () => {

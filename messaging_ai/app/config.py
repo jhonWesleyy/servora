@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     encryption_key: str
     # Usada para mostrar a URL do webhook de novas contas de canal.
     public_base_url: str = "http://localhost:8001"
+    # Redis: fila do worker (arq) e limite de requisições nos webhooks. Vazio desliga o limite
+    # (útil em testes); o worker precisa dele.
+    redis_url: str = ""
+    # Máximo de requisições por minuto em cada URL de webhook.
+    webhook_rate_limit_per_minute: int = 600
+    # Tempo máximo de cada tentativa de entrega a um canal.
+    delivery_timeout_seconds: float = 10.0
 
 
 @lru_cache
