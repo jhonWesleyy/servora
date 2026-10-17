@@ -5,7 +5,7 @@ from rest_framework.response import Response
 
 from audit.services import record
 from common.views import TenantScopedMixin
-from identity.invitations import check_can_assign, check_can_manage, create_invitation
+from identity.invitations import check_can_assign, check_can_manage, create_invitation, revoke_open_invitations
 from identity.models import Invitation, Membership, User
 from permissions.roles import permissions_for
 
@@ -91,6 +91,8 @@ class MemberViewSet(
             if before[field] != getattr(membership, field)
         }
         if changes:
+            # A link made before this change must not undo it.
+            revoke_open_invitations(membership.tenant, membership.user.email)
             record("identity.member_updated", target=membership, changes=changes, request=self.request)
 
 

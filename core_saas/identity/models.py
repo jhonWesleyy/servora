@@ -44,6 +44,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
+    # False for accounts created from an invitation link: whoever held the link chose the
+    # password, which doesn't prove they own the address. Until e-mail confirmation exists,
+    # a later invite to this address may set a new password (see ADR 0004).
+    email_confirmed = models.BooleanField(default=True)
 
     objects = UserManager()
 

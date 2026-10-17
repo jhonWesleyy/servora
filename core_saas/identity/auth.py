@@ -20,6 +20,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from audit.services import record
@@ -109,6 +110,12 @@ class LogoutView(AuthView):
 INVALID_INVITATION = {"detail": "Convite inválido ou expirado. Peça um novo a quem convidou você."}
 
 
+def end_all_sessions(user):
+    """Blacklist every refresh token of `user` (access tokens die within 15 minutes)."""
+    for token in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=token)
+
+
 def start_session(user, **extra):
     """Log `user` in as LoginView does: access token in the body, refresh token in the cookie."""
     update_last_login(User, user)
@@ -133,7 +140,8 @@ class InvitationView(AuthView):
                 "tenant_name": invitation.tenant.name,
                 "email": invitation.email,
                 "role": invitation.role,
-                "has_account": User.objects.filter(email__iexact=invitation.email).exists(),
+                # An unconfirmed account is treated as new: accepting sets its password.
+                "has_account": User.objects.filter(email__iexact=invitation.email, email_confirmed=True).exists(),
                 "expires_at": invitation.expires_at,
             }
         )
@@ -141,7 +149,12 @@ class InvitationView(AuthView):
 
 class AcceptInvitationView(AuthView):
     """New account: `{"full_name", "password"}`; existing account: `{"password"}` (their
-    current one, proving it's them). Joins the tenant and logs in like `login/`."""
+    current one, proving it's them). Joins the tenant and logs in like `login/`.
+
+    An existing but unconfirmed account (created from another invite link) is handled like a
+    new one: the password is replaced, its sessions are ended and every membership it had is
+    deactivated, so it restarts with only this company. Whoever held the account loses it, and
+    the new holder never inherits access to other companies' data (ADR 0004)."""
 
     throttle_scope = "auth_invitation"
 
@@ -152,7 +165,7 @@ class AcceptInvitationView(AuthView):
         password = str(request.data.get("password", ""))
         user = User.objects.filter(email__iexact=invitation.email).first()
 
-        if user is not None:
+        if user is not None and user.email_confirmed:
             if not user.is_active or not user.check_password(password):
                 # Returned, not raised, so the audit row survives (ATOMIC_REQUESTS).
                 record(
@@ -176,7 +189,33 @@ class AcceptInvitationView(AuthView):
                 errors["password"] = exc.messages
             if errors:
                 return Response(errors, status=status.HTTP_400_BAD_REQUEST)
-            user = User.objects.create_user(invitation.email, password, full_name=full_name)
+            if user is None:
+                user = User.objects.create_user(invitation.email, password, full_name=full_name, email_confirmed=False)
+            elif not user.is_active:
+                return Response(INVALID_INVITATION, status=status.HTTP_404_NOT_FOUND)
+            else:
+                user.set_password(password)
+                user.full_name = full_name
+                user.save(update_fields=["password", "full_name"])
+                end_all_sessions(user)
+                # Each company that loses this login sees it in its own audit log.
+                for membership in user.memberships.filter(is_active=True).select_related("tenant"):
+                    membership.is_active = False
+                    membership.save(update_fields=["is_active", "updated_at"])
+                    record(
+                        "auth.unconfirmed_account_reclaimed",
+                        tenant=membership.tenant,
+                        target=membership,
+                        changes={"is_active": [True, False], "by_invitation_of": str(invitation.tenant.id)},
+                        request=request,
+                    )
+                record(
+                    "auth.unconfirmed_account_reclaimed",
+                    tenant=invitation.tenant,
+                    actor=user,
+                    target=user,
+                    request=request,
+                )
 
         membership = accept_invitation(invitation, user)
         record(

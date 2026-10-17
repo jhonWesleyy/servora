@@ -19,7 +19,9 @@ O dono de uma empresa precisa dar acesso a equipe (recepcao, profissionais, admi
 
 ## Consequencias
 
-- Quem tiver o link pode criar a conta com aquele e-mail sem provar que o controla. O risco e limitado por token longo, uso unico, validade curta e auditoria; quando houver envio de e-mail, o link passa a ir direto para o endereco convidado (o que tambem prova a posse do e-mail).
+- Quem tiver o link pode criar a conta com aquele e-mail sem provar que o controla (inclusive quem convidou). Como a conta e global, isso bloquearia o dono real do e-mail em convites de outras empresas. Paliativo ate existir envio de e-mail: contas criadas por convite ficam com `User.email_confirmed = False`; para elas, qualquer convite valido trata o aceite como conta nova, troca a senha, encerra as sessoes anteriores (refresh tokens na blacklist), desativa todos os vinculos que a conta tinha (cada empresa afetada recebe `auth.unconfirmed_account_reclaimed` na sua auditoria) e a conta recomeca so com a empresa do convite. Quem recupera a conta nunca herda acesso a dados de outras empresas. Custo aceito: quem tiver um link valido para esse e-mail (inclusive o dono de uma empresa mal-intencionada) pode tirar uma conta nao confirmada das empresas em que ela estava; essas empresas precisam convidar a pessoa de novo.
+- Os convites sao revalidados no aceite: quem convidou precisa continuar ativo e com autoridade para aquele papel e para o vinculo existente. Mudar papel ou acesso de um membro cancela os links pendentes para o e-mail dele. Contas confirmadas (criadas pelo time interno ou pelo seed) sempre exigem a senha atual.
+- Quando houver envio de e-mail, o link vai direto para o endereco convidado, a confirmacao marca `email_confirmed` e o paliativo sai.
 - O link nao pode ser recuperado depois: perdeu, gera outro.
 
 ## Alternativas

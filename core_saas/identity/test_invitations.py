@@ -181,3 +181,75 @@ def test_accepting_never_changes_an_active_members_role(tenant, owner_client, ma
     assert APIClient().post(public(token, "accept/"), {"password": "s3nha-forte!"}, format="json").status_code == 200
     former.refresh_from_db()
     assert former.role == Role.OWNER and former.is_active
+
+
+def test_account_created_from_someone_elses_invite_can_be_reclaimed(
+    tenant, other_tenant, owner_client, make_member, api_for
+):
+    # Company A's owner opens the invite they made for someone else's address.
+    token_a = invite(owner_client, email="fulano@example.com").json()["token"]
+    squatter = APIClient()
+    accepted = squatter.post(
+        public(token_a, "accept/"), {"full_name": "Falso", "password": "senha-do-dono-a!"}, format="json"
+    )
+    assert accepted.status_code == 200
+    user = User.objects.get(email="fulano@example.com")
+    assert user.email_confirmed is False
+
+    # Company B invites the real person: the unconfirmed account counts as new.
+    other_owner = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
+    token_b = invite(other_owner, email="fulano@example.com").json()["token"]
+    real = APIClient()
+    assert real.get(public(token_b)).json()["has_account"] is False
+    response = real.post(
+        public(token_b, "accept/"), {"full_name": "Fulano", "password": "minha-senha-real!"}, format="json"
+    )
+    assert response.status_code == 200
+
+    user.refresh_from_db()
+    assert user.full_name == "Fulano" and user.check_password("minha-senha-real!")
+    assert not user.check_password("senha-do-dono-a!")
+    # The earlier session is over, and the account restarts with only company B: whoever
+    # reclaims an account never inherits the companies it could reach before.
+    assert squatter.post("/api/v1/auth/refresh/").status_code == 401
+    assert list(user.memberships.filter(is_active=True).values_list("tenant", flat=True)) == [other_tenant.id]
+    assert AuditLog.objects.filter(action="auth.unconfirmed_account_reclaimed", tenant=tenant).exists()
+    assert AuditLog.objects.filter(action="auth.unconfirmed_account_reclaimed", actor=user).exists()
+
+
+def test_confirmed_accounts_are_never_reclaimed_by_an_invite(tenant, owner_client, make_member):
+    make_member(tenant, role=Role.STAFF, email="ok@example.com", is_active=False)
+    token = invite(owner_client, email="ok@example.com").json()["token"]
+    response = APIClient().post(
+        public(token, "accept/"), {"full_name": "X", "password": "nova-senha-123!"}, format="json"
+    )
+    assert response.status_code == 400 and "password" in response.json()
+    assert User.objects.get(email="ok@example.com").check_password("s3nha-forte!")
+
+
+def test_accept_rechecks_the_inviters_authority(tenant, owner_client, make_member, api_for):
+    admin = make_member(tenant, role=Role.ADMIN)
+    admin_client = api_for(admin.user, tenant)
+
+    # The admin who invited loses access before the link is used.
+    token = invite(admin_client, email="a@example.com").json()["token"]
+    Membership.objects.filter(pk=admin.pk).update(is_active=False)
+    response = APIClient().post(public(token, "accept/"), {"full_name": "A", "password": "s3nha-forte!"}, format="json")
+    assert response.status_code == 400
+    assert not User.objects.filter(email="a@example.com").exists()  # nothing kept
+    Membership.objects.filter(pk=admin.pk).update(is_active=True)
+
+    # The invited former member became an owner after the admin's link went out.
+    former = make_member(tenant, role=Role.STAFF, email="b@example.com", is_active=False)
+    token = invite(admin_client, email="b@example.com").json()["token"]
+    Membership.objects.filter(pk=former.pk).update(role=Role.OWNER)
+    assert APIClient().post(public(token, "accept/"), {"password": "s3nha-forte!"}, format="json").status_code == 400
+    former.refresh_from_db()
+    assert former.role == Role.OWNER and not former.is_active
+
+
+def test_changing_a_member_cancels_their_open_links(tenant, owner_client, make_member):
+    former = make_member(tenant, role=Role.STAFF, email="c@example.com", is_active=False)
+    token = invite(owner_client, email="c@example.com").json()["token"]
+    assert owner_client.patch(f"{MEMBERS}{former.id}/", {"role": Role.ADMIN}, format="json").status_code == 200
+    assert APIClient().get(public(token)).status_code == 404

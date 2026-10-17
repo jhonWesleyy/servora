@@ -17,6 +17,7 @@ from identity.models import Invitation, Membership
 from permissions.roles import Role
 
 INVITATION_LIFETIME = timedelta(days=7)
+INVALID = "Este convite não é mais válido. Peça um novo a quem convidou você."
 
 
 def hash_token(token: str) -> str:
@@ -66,6 +67,13 @@ def create_invitation(*, actor: Membership, email: str, role: str) -> tuple[Invi
     return invitation, token
 
 
+def revoke_open_invitations(tenant, email: str) -> int:
+    """Cancel pending links for `email` (e.g. after that member's access or role changed)."""
+    return Invitation.objects.filter(tenant=tenant, email__iexact=email, accepted_at=None, revoked_at=None).update(
+        revoked_at=timezone.now()
+    )
+
+
 def find_open_invitation(token: str) -> Invitation | None:
     """The pending, unexpired invite for `token` in an active tenant, or None."""
     invitation = (
@@ -79,8 +87,19 @@ def accept_invitation(invitation: Invitation, user) -> Membership:
     """Join the tenant (reactivating a former membership with the invited role)."""
     invitation = Invitation.objects.select_for_update().get(pk=invitation.pk)
     if invitation.status != "pending":
-        raise ValidationError("Este convite não é mais válido. Peça um novo.")
-    membership = Membership.objects.filter(tenant=invitation.tenant, user=user).first()
+        raise ValidationError(INVALID)
+    membership = Membership.objects.select_for_update().filter(tenant=invitation.tenant, user=user).first()
+    # Re-check the inviter's authority now, not just when the link was made: they may have
+    # lost their role or access, or the person may have become an owner since.
+    inviter = Membership.objects.filter(tenant=invitation.tenant, user=invitation.invited_by, is_active=True).first()
+    try:
+        if inviter is None:
+            raise ValidationError(INVALID)
+        check_can_assign(inviter, invitation.role)
+        if membership is not None and not membership.is_active:
+            check_can_manage(inviter, membership)
+    except ValidationError:
+        raise ValidationError(INVALID) from None
     if membership is None:
         membership = Membership.objects.create(tenant=invitation.tenant, user=user, role=invitation.role)
     elif not membership.is_active:

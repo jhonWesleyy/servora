@@ -119,7 +119,11 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
         )}
         <Field
           label={newAccount ? 'Crie uma senha' : 'Sua senha'}
-          hint={newAccount ? 'Pelo menos 8 caracteres, sem ser só números ou uma senha comum.' : undefined}
+          hint={
+            newAccount
+              ? 'Pelo menos 8 caracteres, sem ser só números ou uma senha comum. Se este e-mail já tinha uma senha criada por outro convite, ela deixa de valer e os acessos anteriores precisam ser liberados de novo.'
+              : undefined
+          }
           error={errors.password}
         >
           <Input
