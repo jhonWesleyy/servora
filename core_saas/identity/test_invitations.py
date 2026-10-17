@@ -253,3 +253,23 @@ def test_changing_a_member_cancels_their_open_links(tenant, owner_client, make_m
     token = invite(owner_client, email="c@example.com").json()["token"]
     assert owner_client.patch(f"{MEMBERS}{former.id}/", {"role": Role.ADMIN}, format="json").status_code == 200
     assert APIClient().get(public(token)).status_code == 404
+
+
+def test_a_demoted_inviter_cannot_still_bring_people_in(tenant, owner_client, make_member, api_for):
+    admin = make_member(tenant, role=Role.ADMIN)
+    token = invite(api_for(admin.user, tenant), email="d@example.com").json()["token"]
+
+    # Demoted without the PATCH (so the links survive): the accept check alone must refuse.
+    Membership.objects.filter(pk=admin.pk).update(role=Role.STAFF)
+    response = APIClient().post(public(token, "accept/"), {"full_name": "D", "password": "s3nha-forte!"}, format="json")
+    assert response.status_code == 400
+
+    # Demoted through the API: the links they sent are cancelled right away.
+    Membership.objects.filter(pk=admin.pk).update(role=Role.ADMIN)
+    token = (
+        api_for(admin.user, tenant)
+        .post(f"{INVITATIONS}{Invitation.objects.get(email='d@example.com').id}/resend/")
+        .json()["token"]
+    )
+    assert owner_client.patch(f"{MEMBERS}{admin.id}/", {"role": Role.STAFF}, format="json").status_code == 200
+    assert APIClient().get(public(token)).status_code == 404

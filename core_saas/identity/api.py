@@ -92,7 +92,7 @@ class MemberViewSet(
         }
         if changes:
             # A link made before this change must not undo it.
-            revoke_open_invitations(membership.tenant, membership.user.email)
+            revoke_open_invitations(membership)
             record("identity.member_updated", target=membership, changes=changes, request=self.request)
 
 

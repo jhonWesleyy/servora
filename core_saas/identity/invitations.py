@@ -10,11 +10,11 @@ import secrets
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
 from identity.models import Invitation, Membership
-from permissions.roles import Role
+from permissions.roles import Role, role_has_permission
 
 INVITATION_LIFETIME = timedelta(days=7)
 INVALID = "Este convite não é mais válido. Peça um novo a quem convidou você."
@@ -67,10 +67,13 @@ def create_invitation(*, actor: Membership, email: str, role: str) -> tuple[Invi
     return invitation, token
 
 
-def revoke_open_invitations(tenant, email: str) -> int:
-    """Cancel pending links for `email` (e.g. after that member's access or role changed)."""
-    return Invitation.objects.filter(tenant=tenant, email__iexact=email, accepted_at=None, revoked_at=None).update(
-        revoked_at=timezone.now()
+def revoke_open_invitations(membership: Membership) -> int:
+    """After a member's role or access changes, cancel the pending links sent to them and
+    the ones they sent: neither may act on authority from before the change."""
+    return (
+        Invitation.objects.filter(tenant=membership.tenant, accepted_at=None, revoked_at=None)
+        .filter(models.Q(email__iexact=membership.user.email) | models.Q(invited_by=membership.user))
+        .update(revoked_at=timezone.now())
     )
 
 
@@ -93,7 +96,8 @@ def accept_invitation(invitation: Invitation, user) -> Membership:
     # lost their role or access, or the person may have become an owner since.
     inviter = Membership.objects.filter(tenant=invitation.tenant, user=invitation.invited_by, is_active=True).first()
     try:
-        if inviter is None:
+        # Still allowed to invite at all (e.g. an admin demoted to staff is not).
+        if inviter is None or not role_has_permission(inviter.role, "members.manage"):
             raise ValidationError(INVALID)
         check_can_assign(inviter, invitation.role)
         if membership is not None and not membership.is_active:
