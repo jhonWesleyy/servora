@@ -80,7 +80,7 @@ def test_a_copied_link_creates_an_account_that_still_needs_confirmation(owner_cl
     assert OutgoingEmail.objects.filter(kind="identity.email_confirmation", to="nova@example.com").exists()
 
 
-def test_invitation_e_mails_cannot_flood_an_inbox(owner_client, tenant, make_member, api_for):
+def test_invitation_e_mails_cannot_flood_an_inbox(owner_client, tenant, other_tenant, make_member, api_for):
     first = invite(owner_client, email="alvo@example.com").json()
     # Creating or resending right away is refused, and no second e-mail goes out.
     again = invite(owner_client, email="ALVO@example.com")
@@ -89,6 +89,10 @@ def test_invitation_e_mails_cannot_flood_an_inbox(owner_client, tenant, make_mem
     assert OutgoingEmail.objects.filter(to="alvo@example.com").count() == 1
     # The original link keeps working.
     assert APIClient().get(public(first["token"])).status_code == 200
+
+    # Another company is never blocked by (nor learns about) this one's invitation.
+    other_owner = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
+    assert invite(other_owner, email="alvo@example.com").status_code == 201
 
     # A refused invite (an admin can't invite an owner) doesn't use up the address's turn.
     admin = api_for(make_member(tenant, role=Role.ADMIN).user, tenant)
@@ -268,7 +272,6 @@ def test_account_created_from_someone_elses_invite_can_be_reclaimed(
 
     # A copied link alone never takes the account: without the e-mail proof it asks for the password.
     other_owner = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
-    cooldown_over()
     token_b = invite(other_owner, email="fulano@example.com").json()["token"]
     assert APIClient().get(public(token_b)).json()["has_account"] is True
     taken = APIClient().post(
@@ -311,7 +314,6 @@ def test_unconfirmed_owner_who_knows_the_password_keeps_other_companies(
 
     # Company B invites her by e-mail; she opens it and uses the password she already has.
     other_owner = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
-    cooldown_over()
     invite(other_owner, email="ana@example.com")
     token_b, proof = emailed_link("ana@example.com")
     accepted = APIClient().post(

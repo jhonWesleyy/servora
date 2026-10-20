@@ -148,8 +148,9 @@ class InvitationViewSet(
 
     def _invite(self, email, role):
         """Cria o convite e o e-mail, no máximo um por endereço a cada poucos minutos, para que
-        criar ou reenviar sem parar não sirva para lotar a caixa de alguém."""
-        key = f"identity:invitation-email:{email.strip().lower()}"
+        criar ou reenviar sem parar não sirva para lotar a caixa de alguém. A vez é contada por
+        empresa: uma global deixaria uma empresa bloquear (e descobrir) os convites de outra."""
+        key = f"identity:invitation-email:{self.request.tenant.id}:{email.strip().lower()}"
         if not cache.add(key, 1, timeout=RESEND_INTERVAL):
             # Sem `wait`: o DRF acrescentaria "Espera-se que..." à mensagem.
             raise Throttled(
