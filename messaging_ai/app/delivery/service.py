@@ -38,6 +38,9 @@ class DeliveryResult:
 def queue_message(*, conversation: Conversation, text: str, kind: str, meta: dict) -> Message:
     """Uma mensagem de saída pronta para o worker entregar (adicione-a à sessão)."""
     message_id = uuid.uuid4()
+    now = datetime.now(UTC)
+    # A conversa sobe na lista do painel também quando quem fala é o estabelecimento.
+    conversation.last_message_at = now
     return Message(
         id=message_id,
         # O id externo da saída é o nosso: o canal genérico não devolve um.
@@ -50,7 +53,7 @@ def queue_message(*, conversation: Conversation, text: str, kind: str, meta: dic
         kind=kind,
         meta=meta,
         status=DeliveryStatus.QUEUED,
-        next_attempt_at=datetime.now(UTC),
+        next_attempt_at=now,
         attempts=0,
     )
 

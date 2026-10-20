@@ -1,9 +1,20 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { CalendarDays, Check, ChevronsUpDown, ClipboardList, FileText, LogOut, Settings, Users } from 'lucide-react'
+import {
+  CalendarDays,
+  Check,
+  ChevronsUpDown,
+  ClipboardList,
+  FileText,
+  LogOut,
+  MessagesSquare,
+  Settings,
+  Users,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 
 import { ROLE_LABELS } from '@/lib/roles'
+import { useUnreadConversations } from '@/features/conversations/api'
 import { useAuth } from '@/lib/auth'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
@@ -16,6 +27,7 @@ export function AppShell() {
   const { can } = useTenant()
   const { terms } = useCurrentTenant()
   const canConfigure = ['scheduling.configure', 'scheduling.manage', 'tenant.manage', 'members.view'].some(can)
+  const unread = useUnreadConversations().data ?? 0
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
@@ -27,6 +39,11 @@ export function AppShell() {
             <li>
               <NavItem to="/agenda" icon={<CalendarDays />} label="Agenda" />
             </li>
+            {can('conversations.view') && (
+              <li>
+                <NavItem to="/conversas" icon={<MessagesSquare />} label="Conversas" badge={unread} />
+              </li>
+            )}
             {can('crm.view') && (
               <li>
                 <NavItem to="/clientes" icon={<Users />} label={terms.customers} />
@@ -58,7 +75,8 @@ export function AppShell() {
   )
 }
 
-function NavItem({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+/** Item do menu; `badge` mostra um número (ex.: conversas não lidas) quando maior que zero. */
+function NavItem({ to, icon, label, badge = 0 }: { to: string; icon: ReactNode; label: string; badge?: number }) {
   return (
     <NavLink
       to={to}
@@ -70,7 +88,13 @@ function NavItem({ to, icon, label }: { to: string; icon: ReactNode; label: stri
       }
     >
       {icon}
-      {label}
+      <span className="flex-1">{label}</span>
+      {badge > 0 && (
+        <span className="rounded-full bg-brand px-1.5 text-[11px] leading-5 font-semibold text-on-brand tabular-nums">
+          {badge > 99 ? '99+' : badge}
+          <span className="sr-only"> não lidas</span>
+        </span>
+      )}
     </NavLink>
   )
 }

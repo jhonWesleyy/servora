@@ -32,6 +32,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "quotes.manage",
             "work_orders.view",
             "work_orders.manage",
+            "conversations.view",
+            "conversations.reply",
         }
     ),
     # Recepção e profissionais: o dia a dia de clientes, horários, orçamentos e OS,
@@ -47,6 +49,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "quotes.manage",
             "work_orders.view",
             "work_orders.manage",
+            "conversations.view",
+            "conversations.reply",
         }
     ),
 }

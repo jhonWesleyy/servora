@@ -15,6 +15,9 @@ Desenvolvido por [@jhonWesleyy](https://github.com/jhonWesleyy).
 - **Confirmações automáticas**: um dia antes, o cliente recebe o pedido de confirmação com um
   link para confirmar ou cancelar; a resposta "SIM"/"NÃO" pela conversa também vale. A
   recepção acompanha tudo na tela "Confirmações" e cobra quem não respondeu pelo WhatsApp.
+- **Conversas (chat interno)**: a recepção lê e responde, no painel, as mensagens dos
+  clientes de todos os canais, com contador de não lidas, ligação com a ficha do cliente e
+  situação de entrega de cada resposta.
 - **Clientes**: busca, cadastro, histórico de horários, orçamentos e OS de cada cliente e
   registro de consentimento de comunicação por canal (LGPD).
 - **Orçamentos** com itens, desconto, validade e envio do resumo pelo WhatsApp; um
@@ -141,8 +144,8 @@ docs/             arquitetura e ADRs
 ## Roteiro
 
 1. **Fase 1** (concluída): Core, esqueleto do Messaging, contratos internos e o painel web.
-2. **Fase 2** (em andamento): Redis, worker e confirmações automáticas já prontos; faltam o
-   chat interno e o envio de e-mail (inclui confirmação de endereço nos convites).
+2. **Fase 2** (em andamento): Redis, worker, confirmações automáticas e chat interno já
+   prontos; falta o envio de e-mail (inclui confirmação de endereço nos convites).
 3. **Fase 3**: integração real com WhatsApp e Instagram, políticas de IA por empresa e
    transferência para atendimento humano.
 4. **Fase 4**: cobrança recorrente e observabilidade avançada.

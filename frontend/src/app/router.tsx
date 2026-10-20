@@ -94,6 +94,11 @@ export const router = createBrowserRouter([
                     lazy: customers((m) => m.CustomerRoute),
                   },
                   {
+                    // `:conversationId` opcional: sem ele, só a lista (no celular) ou o aviso para escolher.
+                    path: '/conversas/:conversationId?',
+                    lazy: async () => ({ Component: (await import('@/features/conversations/routes')).ConversationsRoute }),
+                  },
+                  {
                     path: '/confirmacoes',
                     lazy: async () => ({ Component: (await import('@/features/agenda/routes')).ConfirmationsRoute }),
                   },

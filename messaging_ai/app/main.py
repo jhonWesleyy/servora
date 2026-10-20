@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.core_client import build_core_http
 from app.db import SessionDep, engine
+from app.internal.conversations import router as internal_conversations_router
 from app.ratelimit import RateLimiter
 from app.webhooks.router import router as webhooks_router
 
@@ -30,6 +31,7 @@ app = FastAPI(title="AtendePro Messaging & AI", lifespan=lifespan)
 # Sem Redis até o lifespan rodar (e nos testes, que não o executam): limite desligado.
 app.state.webhook_limiter = RateLimiter(None, get_settings().webhook_rate_limit_per_minute)
 app.include_router(webhooks_router)
+app.include_router(internal_conversations_router)
 
 
 @app.get("/health", tags=["ops"])

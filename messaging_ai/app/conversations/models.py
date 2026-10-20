@@ -31,6 +31,9 @@ class Conversation(TimestampMixin, Base):
     customer_id: Mapped[uuid.UUID | None]
     status: Mapped[str] = mapped_column(String(10), default=ConversationStatus.OPEN)
     last_message_at: Mapped[datetime | None]
+    # Quando a equipe abriu a conversa no painel pela última vez; mensagens recebidas depois
+    # disso contam como não lidas (uma marca por conversa, compartilhada pela equipe).
+    staff_read_at: Mapped[datetime | None]
 
 
 class Direction(StrEnum):
@@ -53,6 +56,8 @@ class MessageKind(StrEnum):
 
     CONFIRMATION_REQUEST = "confirmation_request"
     CONFIRMATION_REPLY = "confirmation_reply"
+    # Escrita por alguém da equipe no painel (autor em `meta`).
+    STAFF_REPLY = "staff_reply"
 
 
 class Message(TimestampMixin, Base):

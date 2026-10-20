@@ -38,6 +38,7 @@ api_v1 = [
     path("scheduling/", include("scheduling.urls")),
     path("quotes/", include("quotes.urls")),
     path("work-orders/", include("work_orders.urls")),
+    path("conversations/", include("conversations.urls")),
     *router.urls,
 ]
 

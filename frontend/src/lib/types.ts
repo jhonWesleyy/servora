@@ -242,3 +242,38 @@ export interface WorkOrder extends PricedDocument {
   cancelled_at: string | null
   history: { from_status: string; to_status: WorkOrderStatus; note: string; actor: string | null; created_at: string }[]
 }
+
+/** Conversa do chat interno (dona: serviço de Mensagens; `customer` vem do Core). */
+export interface Conversation {
+  id: string
+  channel: 'generic' | 'whatsapp' | 'instagram'
+  channel_account_name: string
+  contact_external_id: string
+  contact_name: string | null
+  customer_id: string | null
+  /** Cliente cadastrado desta empresa ligado à conversa, se houver. */
+  customer: { id: string; name: string } | null
+  status: 'open' | 'handoff' | 'closed'
+  last_message_at: string | null
+  last_message_text?: string | null
+  last_message_direction?: 'inbound' | 'outbound' | null
+  unread: boolean
+}
+
+export interface ChatMessage {
+  id: string
+  direction: 'inbound' | 'outbound'
+  text: string | null
+  /** Saídas automáticas têm tipo (ex.: pedido de confirmação); as da equipe, `staff_reply`. */
+  kind: string | null
+  status: 'received' | 'queued' | 'sent' | 'failed' | 'undeliverable'
+  author_name: string | null
+  created_at: string
+  sent_at: string | null
+}
+
+export interface ConversationDetail {
+  conversation: Conversation
+  messages: ChatMessage[]
+  has_older: boolean
+}

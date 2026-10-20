@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "quotes",
     "work_orders",
     "integrations",
+    "conversations",
 ]
 
 MIDDLEWARE = [
@@ -93,6 +94,10 @@ CACHES = {
         else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
     )
 }
+
+# Serviço de Mensagens (conversas do chat interno), acessado pela API interna dele.
+MESSAGING_API_URL = env.str("MESSAGING_API_URL", default="http://localhost:8001").rstrip("/")
+MESSAGING_TIMEOUT_SECONDS = env.float("MESSAGING_TIMEOUT_SECONDS", default=5.0)
 
 # Endereço público do painel: monta os links enviados a clientes (ex.: confirmação de horário).
 PUBLIC_APP_URL = env.str("PUBLIC_APP_URL", default="http://localhost:5173").rstrip("/")
