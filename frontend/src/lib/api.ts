@@ -133,7 +133,7 @@ function firstMessage(value: unknown): string | undefined {
 }
 
 function errorMessage(status: number, data: unknown): string {
-  if (status === 429) return 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.'
+  if (status === 429) return 'Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.'
   if (status >= 500 || status === 0) return 'O servidor não respondeu como esperado. Tente de novo em instantes.'
   if (isRecord(data)) {
     const message = firstMessage(data.detail) ?? firstMessage(data.non_field_errors) ?? firstMessage(data)

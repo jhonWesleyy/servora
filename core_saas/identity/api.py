@@ -2,8 +2,9 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import generics, mixins, serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import Throttled
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 
 from audit.services import record
@@ -139,6 +140,27 @@ class InvitationViewSet(
     queryset = Invitation.objects.select_related("invited_by").filter(accepted_at=None, revoked_at=None)
     serializer_class = InvitationSerializer
     tenant_permissions = {"read": "members.view", "write": "members.manage"}
+    throttle_scope = "invitations"
+
+    def get_throttles(self) -> list[BaseThrottle]:
+        # Só criar e reenviar mandam e-mail; listar e cancelar não têm limite.
+        return [ScopedRateThrottle()] if self.action in ("create", "resend") else []
+
+    def _invite(self, email, role):
+        """Cria o convite e o e-mail, no máximo um por endereço a cada poucos minutos, para que
+        criar ou reenviar sem parar não sirva para lotar a caixa de alguém."""
+        key = f"identity:invitation-email:{email.strip().lower()}"
+        if not cache.add(key, 1, timeout=RESEND_INTERVAL):
+            # Sem `wait`: o DRF acrescentaria "Espera-se que..." à mensagem.
+            raise Throttled(
+                detail="Acabamos de enviar um convite para este e-mail. Espere alguns minutos para enviar de novo.",
+            )
+        try:
+            return create_invitation(actor=self.request.membership, email=email, role=role)
+        except Exception:
+            # Convite recusado (ex.: sem permissão para o papel): nenhum e-mail saiu, a vez continua livre.
+            cache.delete(key)
+            raise
 
     def _created(self, invitation, token, action_name):
         record(
@@ -152,18 +174,14 @@ class InvitationViewSet(
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        invitation, token = create_invitation(
-            actor=self.request.membership,
-            email=serializer.validated_data["email"],
-            role=serializer.validated_data["role"],
-        )
+        invitation, token = self._invite(serializer.validated_data["email"], serializer.validated_data["role"])
         return self._created(invitation, token, "identity.invitation_created")
 
     @action(detail=True, methods=["post"])
     def resend(self, request, pk=None):
         """Um link novo (e mais 7 dias); o link anterior para de funcionar."""
         old = self.get_object()
-        invitation, token = create_invitation(actor=self.request.membership, email=old.email, role=old.role)
+        invitation, token = self._invite(old.email, old.role)
         return self._created(invitation, token, "identity.invitation_created")
 
     def perform_destroy(self, instance):

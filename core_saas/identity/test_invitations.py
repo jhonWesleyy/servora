@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 from django.conf import settings
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -36,6 +37,11 @@ def owner_client(owner, tenant, api_for):
 
 def invite(client, email="nova@example.com", role=Role.STAFF):
     return client.post(INVITATIONS, {"email": email, "role": role}, format="json")
+
+
+def cooldown_over():
+    """Time passes: one invitation e-mail per address every few minutes."""
+    cache.clear()
 
 
 def emailed_link(email):
@@ -72,6 +78,31 @@ def test_a_copied_link_creates_an_account_that_still_needs_confirmation(owner_cl
     assert APIClient().post(public(token, "accept/"), body, format="json").status_code == 200
     assert User.objects.get(email="nova@example.com").email_confirmed is False
     assert OutgoingEmail.objects.filter(kind="identity.email_confirmation", to="nova@example.com").exists()
+
+
+def test_invitation_e_mails_cannot_flood_an_inbox(owner_client, tenant, make_member, api_for):
+    first = invite(owner_client, email="alvo@example.com").json()
+    # Creating or resending right away is refused, and no second e-mail goes out.
+    again = invite(owner_client, email="ALVO@example.com")
+    assert again.status_code == 429 and "Espere alguns minutos" in again.json()["detail"]
+    assert owner_client.post(f"{INVITATIONS}{first['id']}/resend/").status_code == 429
+    assert OutgoingEmail.objects.filter(to="alvo@example.com").count() == 1
+    # The original link keeps working.
+    assert APIClient().get(public(first["token"])).status_code == 200
+
+    # A refused invite (an admin can't invite an owner) doesn't use up the address's turn.
+    admin = api_for(make_member(tenant, role=Role.ADMIN).user, tenant)
+    assert invite(admin, email="outro@example.com", role=Role.OWNER).status_code == 400
+    assert invite(owner_client, email="outro@example.com", role=Role.OWNER).status_code == 201
+
+
+def test_each_person_has_an_hourly_cap_on_invitations(owner_client):
+    rate = int(settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["invitations"].split("/")[0])
+    for n in range(rate):
+        assert invite(owner_client, email=f"p{n}@example.com").status_code == 201
+    assert invite(owner_client, email="mais-um@example.com").status_code == 429
+    # Listing is never throttled.
+    assert owner_client.get(INVITATIONS).status_code == 200
 
 
 def test_invite_token_is_shown_once_and_only_its_hash_is_stored(owner_client, tenant):
@@ -152,6 +183,7 @@ def test_expired_revoked_and_replaced_links_stop_working(owner_client, tenant):
     assert APIClient().post(public(revoked["token"], "accept/"), {}, format="json").status_code == 404
 
     first = invite(owner_client, email="c@example.com").json()
+    cooldown_over()
     second = owner_client.post(f"{INVITATIONS}{first['id']}/resend/").json()
     assert APIClient().get(public(first["token"])).status_code == 404
     assert APIClient().get(public(second["token"])).status_code == 200
@@ -236,6 +268,7 @@ def test_account_created_from_someone_elses_invite_can_be_reclaimed(
 
     # A copied link alone never takes the account: without the e-mail proof it asks for the password.
     other_owner = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
+    cooldown_over()
     token_b = invite(other_owner, email="fulano@example.com").json()["token"]
     assert APIClient().get(public(token_b)).json()["has_account"] is True
     taken = APIClient().post(
@@ -278,6 +311,7 @@ def test_unconfirmed_owner_who_knows_the_password_keeps_other_companies(
 
     # Company B invites her by e-mail; she opens it and uses the password she already has.
     other_owner = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
+    cooldown_over()
     invite(other_owner, email="ana@example.com")
     token_b, proof = emailed_link("ana@example.com")
     accepted = APIClient().post(
@@ -343,6 +377,7 @@ def test_a_demoted_inviter_cannot_still_bring_people_in(tenant, owner_client, ma
 
     # Demoted through the API: the links they sent are cancelled right away.
     Membership.objects.filter(pk=admin.pk).update(role=Role.ADMIN)
+    cooldown_over()
     token = (
         api_for(admin.user, tenant)
         .post(f"{INVITATIONS}{Invitation.objects.get(email='d@example.com').id}/resend/")

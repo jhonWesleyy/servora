@@ -162,6 +162,8 @@ REST_FRAMEWORK = {
         "auth_invitation": env.str("DJANGO_THROTTLE_INVITATION", default="20/min"),
         "auth_password": env.str("DJANGO_THROTTLE_PASSWORD", default="5/min"),
         "auth_email": env.str("DJANGO_THROTTLE_EMAIL", default="20/min"),
+        # Convites criados ou reenviados por pessoa (cada um manda um e-mail).
+        "invitations": env.str("DJANGO_THROTTLE_INVITATIONS", default="30/hour"),
         "public_confirmation": env.str("DJANGO_THROTTLE_PUBLIC_CONFIRMATION", default="30/min"),
     },
 }
