@@ -1,0 +1,7 @@
+{% autoescape off %}{{ inviter_name }} convidou você para a equipe de {{ tenant_name }} no AtendePro, como {{ role_label|lower }}.
+
+Aceite o convite por este link (vale até {{ expires_on }} e funciona uma vez):
+{{ action_url }}
+
+Se você não esperava este e-mail, pode ignorá-lo.
+{% endautoescape %}

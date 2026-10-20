@@ -2,7 +2,7 @@
 
 ## Status
 
-Aceito.
+Aceito. O envio por e-mail e o fim do paliativo de contas não confirmadas estão na [ADR 0007](0007-envio-de-email.md): o convite agora também sai por e-mail, e só o link do e-mail retoma uma conta não confirmada.
 
 ## Contexto
 

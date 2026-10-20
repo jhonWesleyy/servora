@@ -4,8 +4,17 @@ from django.http import JsonResponse
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from identity.api import InvitationViewSet, MemberViewSet, MeView
-from identity.auth import AcceptInvitationView, InvitationView, LoginView, LogoutView, RefreshView
+from identity.api import InvitationViewSet, MemberViewSet, MeView, ResendEmailConfirmationView
+from identity.auth import (
+    AcceptInvitationView,
+    ConfirmEmailView,
+    ForgotPasswordView,
+    InvitationView,
+    LoginView,
+    LogoutView,
+    RefreshView,
+    ResetPasswordView,
+)
 from scheduling.confirmations import Response as ConfirmationResponse
 from scheduling.public import PublicConfirmationView, PublicRespondView
 from tenants.api import CurrentTenantView
@@ -20,6 +29,9 @@ api_v1 = [
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/invitations/<str:token>/", InvitationView.as_view(), name="auth-invitation"),
     path("auth/invitations/<str:token>/accept/", AcceptInvitationView.as_view(), name="auth-invitation-accept"),
+    path("auth/email/confirm/<str:token>/", ConfirmEmailView.as_view(), name="auth-email-confirm"),
+    path("auth/password/forgot/", ForgotPasswordView.as_view(), name="auth-password-forgot"),
+    path("auth/password/reset/<str:token>/", ResetPasswordView.as_view(), name="auth-password-reset"),
     # Cliente final, sem login: confirmar ou cancelar pelo link recebido.
     path("public/appointments/<str:token>/", PublicConfirmationView.as_view(), name="public-appointment"),
     path(
@@ -33,6 +45,7 @@ api_v1 = [
         name="public-appointment-cancel",
     ),
     path("me/", MeView.as_view(), name="me"),
+    path("me/email-confirmation/", ResendEmailConfirmationView.as_view(), name="me-email-confirmation"),
     path("tenant/", CurrentTenantView.as_view(), name="current-tenant"),
     path("crm/", include("crm.urls")),
     path("scheduling/", include("scheduling.urls")),

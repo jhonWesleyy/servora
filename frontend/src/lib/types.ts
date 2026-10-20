@@ -25,6 +25,8 @@ export interface Me {
   id: string
   email: string
   full_name: string
+  /** False para quem entrou por um link de convite copiado e ainda não confirmou o e-mail. */
+  email_confirmed: boolean
   memberships: Membership[]
 }
 
@@ -55,8 +57,12 @@ export interface InvitationPreview {
   tenant_name: string
   email: string
   role: Role
-  /** O e-mail já tem conta confirmada no AtendePro: o aceite pede a senha dela. */
+  /** O e-mail já tem conta no AtendePro: o aceite pede a senha dela (a não ser que a conta não
+   * esteja confirmada e o link tenha vindo do e-mail, quando o dono do endereço cria a senha). */
   has_account: boolean
+  /** Conta não confirmada aberta pelo link do e-mail: dá para entrar com a senha atual (mantém os
+   * outros acessos) ou criar uma nova (retoma a conta e desativa os acessos anteriores). */
+  unconfirmed_account: boolean
   expires_at: string
 }
 

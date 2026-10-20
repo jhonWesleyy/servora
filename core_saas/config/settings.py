@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "work_orders",
     "integrations",
     "conversations",
+    "emails",
 ]
 
 MIDDLEWARE = [
@@ -102,7 +103,21 @@ MESSAGING_TIMEOUT_SECONDS = env.float("MESSAGING_TIMEOUT_SECONDS", default=5.0)
 # Endereço público do painel: monta os links enviados a clientes (ex.: confirmação de horário).
 PUBLIC_APP_URL = env.str("PUBLIC_APP_URL", default="http://localhost:5173").rstrip("/")
 
+# E-mail (ADR 0007): sem configuração, cai no console (aparece no log do runserver). Em
+# produção, use o SMTP do provedor: EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend.
+EMAIL_BACKEND = env.str("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env.str("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env.str("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env.str("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+# O envio acontece logo após o commit, dentro da requisição: um provedor lento não pode segurá-la muito.
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="AtendePro <nao-responda@atendepro.local>")
+
 AUTH_USER_MODEL = "identity.User"
+# Link de nova senha: curto, e deixa de valer quando a senha muda ou a pessoa entra.
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 2
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -145,6 +160,8 @@ REST_FRAMEWORK = {
         "auth_login": env.str("DJANGO_THROTTLE_LOGIN", default="10/min"),
         "auth_refresh": env.str("DJANGO_THROTTLE_REFRESH", default="30/min"),
         "auth_invitation": env.str("DJANGO_THROTTLE_INVITATION", default="20/min"),
+        "auth_password": env.str("DJANGO_THROTTLE_PASSWORD", default="5/min"),
+        "auth_email": env.str("DJANGO_THROTTLE_EMAIL", default="20/min"),
         "public_confirmation": env.str("DJANGO_THROTTLE_PUBLIC_CONFIRMATION", default="30/min"),
     },
 }

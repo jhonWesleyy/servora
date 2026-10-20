@@ -44,9 +44,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
-    # False para contas criadas por link de convite: quem tinha o link escolheu a senha, o que
-    # não prova que é dono do e-mail. Até existir confirmação por e-mail, um convite posterior
-    # para este endereço pode definir uma senha nova (ver ADR 0004).
+    # False para contas criadas por um link de convite copiado: quem tinha o link escolheu a
+    # senha, o que não prova que é dono do e-mail. Vira True pelo link de confirmação, pelo
+    # convite aberto a partir do e-mail ou pela troca de senha por e-mail. Enquanto for False,
+    # o dono do endereço pode retomar a conta por um convite recebido por e-mail (ADR 0004 e 0007).
     email_confirmed = models.BooleanField(default=True)
 
     objects = UserManager()

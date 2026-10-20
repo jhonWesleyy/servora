@@ -29,7 +29,7 @@ import { ListSkeleton } from './SettingsList'
 
 
 
-/** Equipe: quem acessa a empresa, papéis, desativação e convites por link (ADR 0004). */
+/** Equipe: quem acessa a empresa, papéis, desativação e convites por e-mail ou link (ADR 0004 e 0007). */
 export function TeamPage() {
   const { can } = useTenant()
   const manage = can('members.manage')
@@ -232,7 +232,7 @@ function InvitationRow({
               )
             }
           >
-            Gerar novo link
+            Reenviar convite
           </Button>
           <Button
             variant="ghost"
@@ -301,7 +301,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             Voltar
           </Button>
           <Button type="submit" disabled={create.isPending}>
-            {create.isPending ? 'Criando…' : 'Criar link de convite'}
+            {create.isPending ? 'Enviando…' : 'Enviar convite'}
           </Button>
         </div>
       </form>
@@ -309,7 +309,8 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   )
 }
 
-/** O link só existe agora (a API guarda apenas um hash): é o momento de copiar ou compartilhar. */
+/** O convite já saiu por e-mail. O link só existe agora (a API guarda apenas um hash): é o
+ * momento de copiá-lo para quem prefere receber pelo WhatsApp. */
 function LinkDialog({ invitation, onClose }: { invitation: CreatedInvitation; onClose: () => void }) {
   const { tenant } = useCurrentTenant()
   const [copied, setCopied] = useState(false)
@@ -329,8 +330,8 @@ function LinkDialog({ invitation, onClose }: { invitation: CreatedInvitation; on
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Link de convite pronto"
-      description={`Envie para ${invitation.email}. O link vale 7 dias, funciona uma vez e não aparece de novo depois que você fechar esta janela.`}
+      title="Convite enviado"
+      description={`Enviamos o convite para ${invitation.email}. Se preferir, mande também este link pelo WhatsApp: ele vale 7 dias, funciona uma vez e não aparece de novo depois que você fechar esta janela.`}
     >
       <div className="grid gap-4">
         <Input readOnly aria-label="Link de convite" value={url} onFocus={(event) => event.target.select()} />

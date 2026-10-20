@@ -1,27 +1,67 @@
 """Convites da equipe e as regras de quem pode alterar o acesso de quem.
 
-O convite viaja como um link que quem convida compartilha à mão (WhatsApp, e-mail)
-até a plataforma enviar e-mail sozinha. Ter o link é o que prova o convite: por
-isso o token é longo, de uso único e de vida curta (ADR 0004).
+O convite sai por e-mail para o endereço convidado, e quem convida também pode copiar o
+link e mandar pelo WhatsApp. Ter o link é o que prova o convite: por isso o token é
+longo, de uso único e de vida curta (ADR 0004). Só o link do e-mail leva a "prova de
+e-mail" (assinada), que mostra que quem aceita recebeu a mensagem e confirma o
+endereço da conta (ADR 0007).
 """
 
 import hashlib
 import secrets
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
+from django.conf import settings
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 
+from emails.services import queue_email
 from identity.models import Invitation, Membership
 from permissions.roles import Role, role_has_permission
 
 INVITATION_LIFETIME = timedelta(days=7)
 INVALID = "Este convite não é mais válido. Peça um novo a quem convidou você."
+EMAIL_PROOF_SALT = "identity.invitation-email"
 
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def email_proof(invitation: Invitation) -> str:
+    """Assinatura que só viaja no link do e-mail: quem convida nunca a vê."""
+    return signing.dumps(str(invitation.pk), salt=EMAIL_PROOF_SALT)
+
+
+def has_email_proof(invitation: Invitation, proof) -> bool:
+    try:
+        return signing.loads(str(proof or ""), salt=EMAIL_PROOF_SALT) == str(invitation.pk)
+    except signing.BadSignature:
+        return False
+
+
+def send_invitation_email(invitation: Invitation, token: str) -> None:
+    inviter = invitation.invited_by
+    tenant = invitation.tenant
+    expires_on = timezone.localtime(invitation.expires_at, ZoneInfo(tenant.timezone))
+    queue_email(
+        "identity.invitation",
+        to=invitation.email,
+        subject=f"Convite para a equipe de {tenant.name}",
+        template="invitation",
+        context={
+            "inviter_name": (inviter.full_name or inviter.email) if inviter else tenant.name,
+            "tenant_name": tenant.name,
+            "role_label": Role(invitation.role).label,
+            "expires_on": expires_on.strftime("%d/%m/%Y"),
+            "action_url": f"{settings.PUBLIC_APP_URL}/convite/{token}?e={email_proof(invitation)}",
+            "action_label": "Aceitar convite",
+        },
+        tenant=tenant,
+    )
 
 
 def check_can_assign(actor: Membership, role: str) -> None:
@@ -41,7 +81,8 @@ def check_can_manage(actor: Membership, target: Membership) -> None:
 
 @transaction.atomic
 def create_invitation(*, actor: Membership, email: str, role: str) -> tuple[Invitation, str]:
-    """Novo convite (substitui qualquer um em aberto para o mesmo e-mail). Devolve o convite e o token puro."""
+    """Novo convite (substitui qualquer um em aberto para o mesmo e-mail) e o e-mail para a
+    pessoa convidada. Devolve o convite e o token puro."""
     email = email.strip().lower()
     check_can_assign(actor, role)
     tenant = actor.tenant
@@ -64,6 +105,7 @@ def create_invitation(*, actor: Membership, email: str, role: str) -> tuple[Invi
         invited_by=actor.user,
         expires_at=timezone.now() + INVITATION_LIFETIME,
     )
+    send_invitation_email(invitation, token)
     return invitation, token
 
 

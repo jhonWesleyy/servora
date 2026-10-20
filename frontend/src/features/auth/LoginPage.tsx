@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { Link } from 'react-router'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/button'
@@ -9,6 +10,8 @@ import { ErrorMessage } from '@/components/ui/feedback'
 import { Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+
+import { AuthFrame } from './AuthFrame'
 
 const schema = z.object({
   email: z.email('Informe um e-mail válido.'),
@@ -38,30 +41,30 @@ export function LoginPage() {
   })
 
   return (
-    <main className="grid min-h-dvh place-items-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <p className="text-[15px] font-semibold tracking-tight text-brand-fg">AtendePro</p>
-        <h1 className="mt-6 text-2xl font-semibold tracking-tight">Entrar</h1>
-        <p className="mt-1 text-sm text-graphite">Use o e-mail e a senha da sua conta.</p>
-        {expired && (
-          <p className="mt-4 rounded-md bg-brand-soft px-3 py-2 text-sm">
-            Sua sessão expirou. Entre de novo para continuar de onde parou.
-          </p>
-        )}
+    <AuthFrame>
+      <h1 className="mt-6 text-2xl font-semibold tracking-tight">Entrar</h1>
+      <p className="mt-1 text-sm text-graphite">Use o e-mail e a senha da sua conta.</p>
+      {expired && (
+        <p className="mt-4 rounded-md bg-brand-soft px-3 py-2 text-sm">
+          Sua sessão expirou. Entre de novo para continuar de onde parou.
+        </p>
+      )}
 
-        <form onSubmit={onSubmit} noValidate className="mt-6 grid gap-4">
-          <Field label="E-mail" error={errors.email?.message}>
-            <Input type="email" autoComplete="username" autoFocus {...register('email')} />
-          </Field>
-          <Field label="Senha" error={errors.password?.message}>
-            <Input type="password" autoComplete="current-password" {...register('password')} />
-          </Field>
-          <ErrorMessage>{error}</ErrorMessage>
-          <Button type="submit" disabled={isSubmitting} className="mt-1 h-10">
-            {isSubmitting ? 'Entrando…' : 'Entrar'}
-          </Button>
-        </form>
-      </div>
-    </main>
+      <form onSubmit={onSubmit} noValidate className="mt-6 grid gap-4">
+        <Field label="E-mail" error={errors.email?.message}>
+          <Input type="email" autoComplete="username" autoFocus {...register('email')} />
+        </Field>
+        <Field label="Senha" error={errors.password?.message}>
+          <Input type="password" autoComplete="current-password" {...register('password')} />
+        </Field>
+        <ErrorMessage>{error}</ErrorMessage>
+        <Button type="submit" disabled={isSubmitting} className="mt-1 h-10">
+          {isSubmitting ? 'Entrando…' : 'Entrar'}
+        </Button>
+      </form>
+      <Link to="/esqueci-senha" className="mt-4 inline-block text-sm font-medium text-brand-fg hover:underline">
+        Esqueci minha senha
+      </Link>
+    </AuthFrame>
   )
 }

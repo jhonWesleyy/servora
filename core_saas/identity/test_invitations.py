@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -6,6 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from audit.models import AuditLog
+from emails.models import OutgoingEmail
 from identity.invitations import hash_token
 from identity.models import Invitation, Membership, User
 from permissions.roles import Role
@@ -34,6 +36,42 @@ def owner_client(owner, tenant, api_for):
 
 def invite(client, email="nova@example.com", role=Role.STAFF):
     return client.post(INVITATIONS, {"email": email, "role": role}, format="json")
+
+
+def emailed_link(email):
+    """Token and e-mail proof from the latest invitation e-mail queued for `email`."""
+    body = OutgoingEmail.objects.filter(to=email, kind="identity.invitation").latest("created_at").body_text
+    match = re.search(r"/convite/([\w-]+)\?e=(\S+)", body)
+    assert match is not None
+    return match.group(1), match.group(2)
+
+
+def test_the_invitation_goes_to_the_invited_address_with_its_proof(owner_client, tenant):
+    response = invite(owner_client, email="Nova@Example.com", role=Role.ADMIN).json()
+    email = OutgoingEmail.objects.get(kind="identity.invitation")
+    assert email.to == "nova@example.com" and email.tenant == tenant
+    assert tenant.name in email.subject and "administrador" in email.body_text
+    token, proof = emailed_link("nova@example.com")
+    # The inviter gets the same link, but never the proof that only travels by e-mail.
+    assert token == response["token"] and proof not in str(response)
+    assert f'href="{settings.PUBLIC_APP_URL}/convite/{token}?e={proof}"' in email.body_html
+
+
+def test_accepting_from_the_email_confirms_the_address(owner_client):
+    invite(owner_client)
+    token, proof = emailed_link("nova@example.com")
+    body = {"full_name": "Nova", "password": "s3nha-forte!", "email_proof": proof}
+    assert APIClient().post(public(token, "accept/"), body, format="json").status_code == 200
+    assert User.objects.get(email="nova@example.com").email_confirmed
+    assert not OutgoingEmail.objects.filter(kind="identity.email_confirmation").exists()
+
+
+def test_a_copied_link_creates_an_account_that_still_needs_confirmation(owner_client):
+    token = invite(owner_client).json()["token"]
+    body = {"full_name": "Nova", "password": "s3nha-forte!", "email_proof": "forjada"}
+    assert APIClient().post(public(token, "accept/"), body, format="json").status_code == 200
+    assert User.objects.get(email="nova@example.com").email_confirmed is False
+    assert OutgoingEmail.objects.filter(kind="identity.email_confirmation", to="nova@example.com").exists()
 
 
 def test_invite_token_is_shown_once_and_only_its_hash_is_stored(owner_client, tenant):
@@ -196,18 +234,29 @@ def test_account_created_from_someone_elses_invite_can_be_reclaimed(
     user = User.objects.get(email="fulano@example.com")
     assert user.email_confirmed is False
 
-    # Company B invites the real person: the unconfirmed account counts as new.
+    # A copied link alone never takes the account: without the e-mail proof it asks for the password.
     other_owner = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
     token_b = invite(other_owner, email="fulano@example.com").json()["token"]
+    assert APIClient().get(public(token_b)).json()["has_account"] is True
+    taken = APIClient().post(
+        public(token_b, "accept/"), {"full_name": "X", "password": "outra-senha-123!"}, format="json"
+    )
+    assert taken.status_code == 400 and user.memberships.filter(tenant=other_tenant).count() == 0
+
+    # The real person opens the link from their inbox: the unconfirmed account counts as new.
+    token_b, proof = emailed_link("fulano@example.com")
     real = APIClient()
-    assert real.get(public(token_b)).json()["has_account"] is False
+    preview = real.get(public(token_b), {"e": proof}).json()
+    assert preview["has_account"] is False and preview["unconfirmed_account"] is True
     response = real.post(
-        public(token_b, "accept/"), {"full_name": "Fulano", "password": "minha-senha-real!"}, format="json"
+        public(token_b, "accept/"),
+        {"full_name": "Fulano", "password": "minha-senha-real!", "email_proof": proof},
+        format="json",
     )
     assert response.status_code == 200
 
     user.refresh_from_db()
-    assert user.full_name == "Fulano" and user.check_password("minha-senha-real!")
+    assert user.full_name == "Fulano" and user.check_password("minha-senha-real!") and user.email_confirmed
     assert not user.check_password("senha-do-dono-a!")
     # The earlier session is over, and the account restarts with only company B: whoever
     # reclaims an account never inherits the companies it could reach before.
@@ -215,6 +264,34 @@ def test_account_created_from_someone_elses_invite_can_be_reclaimed(
     assert list(user.memberships.filter(is_active=True).values_list("tenant", flat=True)) == [other_tenant.id]
     assert AuditLog.objects.filter(action="auth.unconfirmed_account_reclaimed", tenant=tenant).exists()
     assert AuditLog.objects.filter(action="auth.unconfirmed_account_reclaimed", actor=user).exists()
+
+
+def test_unconfirmed_owner_who_knows_the_password_keeps_other_companies(
+    tenant, other_tenant, owner_client, make_member, api_for
+):
+    # Ana joined company A through a copied link and hasn't confirmed her e-mail yet.
+    token_a = invite(owner_client, email="ana@example.com").json()["token"]
+    body = {"full_name": "Ana", "password": "senha-da-ana!"}
+    assert APIClient().post(public(token_a, "accept/"), body, format="json").status_code == 200
+    session_a = APIClient()
+    session_a.post("/api/v1/auth/login/", {"email": "ana@example.com", "password": "senha-da-ana!"})
+
+    # Company B invites her by e-mail; she opens it and uses the password she already has.
+    other_owner = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
+    invite(other_owner, email="ana@example.com")
+    token_b, proof = emailed_link("ana@example.com")
+    accepted = APIClient().post(
+        public(token_b, "accept/"), {"password": "senha-da-ana!", "email_proof": proof}, format="json"
+    )
+    assert accepted.status_code == 200
+
+    user = User.objects.get(email="ana@example.com")
+    assert user.email_confirmed
+    active = set(user.memberships.filter(is_active=True).values_list("tenant", flat=True))
+    assert active == {tenant.id, other_tenant.id}
+    # Nothing was reclaimed: her existing session still works.
+    assert session_a.post("/api/v1/auth/refresh/").status_code == 200
+    assert not AuditLog.objects.filter(action="auth.unconfirmed_account_reclaimed").exists()
 
 
 def test_confirmed_accounts_are_never_reclaimed_by_an_invite(tenant, owner_client, make_member):

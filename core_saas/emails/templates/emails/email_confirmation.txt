@@ -1,0 +1,7 @@
+{% autoescape off %}Olá, {{ first_name }}!
+
+Confirme que este e-mail é seu para proteger sua conta no AtendePro. Abra o link e entre com a sua senha (o link vale por {{ valid_days }} dias):
+{{ action_url }}
+
+Não criou esta conta ou não sabe a senha? Não confirme: use "Esqueci minha senha" na tela de login. Você cria uma senha só sua, e quem criou a conta perde o acesso a ela.
+{% endautoescape %}

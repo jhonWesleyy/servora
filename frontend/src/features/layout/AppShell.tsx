@@ -10,11 +10,15 @@ import {
   Settings,
   Users,
 } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 
+import { Button } from '@/components/ui/button'
+import { useToast } from '@/components/ui/toast'
 import { ROLE_LABELS } from '@/lib/roles'
 import { useUnreadConversations } from '@/features/conversations/api'
+import { api, describeError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
@@ -69,8 +73,30 @@ export function AppShell() {
         <UserMenu />
       </aside>
       <main className="min-w-0">
+        <ConfirmEmailBanner />
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+/** Aviso para quem entrou por um link de convite copiado e ainda não confirmou o e-mail. */
+function ConfirmEmailBanner() {
+  const { state } = useAuth()
+  const toast = useToast()
+  const resend = useMutation({
+    mutationFn: () => api('/me/email-confirmation/', { method: 'POST' }),
+    onSuccess: () => toast({ message: 'Enviamos o link de confirmação. Confira também a caixa de spam.' }),
+    onError: (exception) => toast({ tone: 'error', message: describeError(exception) }),
+  })
+  if (state.status !== 'authenticated' || state.me.email_confirmed) return null
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule bg-brand-soft px-4 py-2 text-sm md:px-8">
+      <span>Confirme seu e-mail ({state.me.email}) pelo link que enviamos para proteger sua conta.</span>
+      <Button variant="link" disabled={resend.isPending} onClick={() => resend.mutate()}>
+        Reenviar e-mail
+      </Button>
     </div>
   )
 }

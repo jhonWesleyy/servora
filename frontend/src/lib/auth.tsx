@@ -15,7 +15,14 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   /** Aceita um convite e entra como a pessoa convidada; devolve o id da empresa em que ela entrou. */
-  acceptInvitation: (token: string, body: { full_name?: string; password: string }) => Promise<string>
+  acceptInvitation: (
+    token: string,
+    body: { full_name?: string; password: string; email_proof?: string },
+  ) => Promise<string>
+  /** Cria a nova senha pelo link do e-mail e entra com ela. */
+  resetPassword: (token: string, password: string) => Promise<void>
+  /** Relê `/me/` (ex.: depois de confirmar o e-mail). */
+  reloadMe: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -67,21 +74,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'authenticated', me })
   }, [])
 
-  const acceptInvitation = useCallback(
-    async (token: string, body: { full_name?: string; password: string }) => {
-      const { access, tenant_id } = await api<{ access: string; tenant_id: string }>(
-        `/auth/invitations/${encodeURIComponent(token)}/accept/`,
-        { method: 'POST', body, retryOnUnauthorized: false },
-      )
-      // Quem estava conectado neste navegador é substituído pela pessoa convidada.
+  /** Troca quem está conectado neste navegador pela conta do novo access token. */
+  const startSession = useCallback(
+    async (access: string) => {
       queryClient.clear()
       setAccessToken(access)
       const me = await api<Me>('/me/')
       setState({ status: 'authenticated', me })
-      return tenant_id
     },
     [queryClient],
   )
+
+  const acceptInvitation = useCallback(
+    async (token: string, body: { full_name?: string; password: string; email_proof?: string }) => {
+      const { access, tenant_id } = await api<{ access: string; tenant_id: string }>(
+        `/auth/invitations/${encodeURIComponent(token)}/accept/`,
+        { method: 'POST', body, retryOnUnauthorized: false },
+      )
+      await startSession(access)
+      return tenant_id
+    },
+    [startSession],
+  )
+
+  const resetPassword = useCallback(
+    async (token: string, password: string) => {
+      const { access } = await api<{ access: string }>(`/auth/password/reset/${encodeURIComponent(token)}/`, {
+        method: 'POST',
+        body: { password },
+        retryOnUnauthorized: false,
+      })
+      await startSession(access)
+    },
+    [startSession],
+  )
+
+  const reloadMe = useCallback(async () => {
+    const me = await api<Me>('/me/')
+    setState({ status: 'authenticated', me })
+  }, [])
 
   const logout = useCallback(async () => {
     try {
@@ -92,7 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [endSession])
 
   // Valor memorizado: sem isso, cada renderização daqui renderizaria de novo todas as telas que usam `useAuth`.
-  const value = useMemo(() => ({ state, login, logout, acceptInvitation }), [state, login, logout, acceptInvitation])
+  const value = useMemo(
+    () => ({ state, login, logout, acceptInvitation, resetPassword, reloadMe }),
+    [state, login, logout, acceptInvitation, resetPassword, reloadMe],
+  )
   return <AuthContext value={value}>{children}</AuthContext>
 }
 

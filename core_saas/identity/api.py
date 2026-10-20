@@ -1,10 +1,15 @@
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import generics, mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 
 from audit.services import record
 from common.views import TenantScopedMixin
+from identity.accounts import send_email_confirmation
+from identity.auth import RESEND_INTERVAL
 from identity.invitations import check_can_assign, check_can_manage, create_invitation, revoke_open_invitations
 from identity.models import Invitation, Membership, User
 from permissions.roles import permissions_for
@@ -29,7 +34,7 @@ class MeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "full_name", "memberships"]
+        fields = ["id", "email", "full_name", "email_confirmed", "memberships"]
 
     def get_memberships(self, user):
         memberships = user.memberships.filter(is_active=True, tenant__is_active=True).select_related("tenant")
@@ -43,6 +48,21 @@ class MeView(generics.RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class ResendEmailConfirmationView(APIView):
+    """Manda de novo o link de confirmação para quem ainda não confirmou o e-mail."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_email"
+
+    def post(self, request):
+        user = request.user
+        if user.email_confirmed:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        if cache.add(f"identity:email-confirmation:{user.pk}", 1, timeout=RESEND_INTERVAL):
+            send_email_confirmation(user)
+        return Response(status=status.HTTP_202_ACCEPTED)
 
 
 class MemberSerializer(serializers.ModelSerializer):

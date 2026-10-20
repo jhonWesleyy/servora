@@ -1,0 +1,5 @@
+{% extends "emails/base.html" %}
+{% block content %}
+<p style="margin:0 0 12px;">{{ inviter_name }} convidou você para a equipe de <strong>{{ tenant_name }}</strong> no AtendePro, como {{ role_label|lower }}.</p>
+<p style="margin:0;">O convite vale até {{ expires_on }} e funciona uma vez.</p>
+{% endblock %}

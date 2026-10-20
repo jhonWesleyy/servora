@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -12,44 +12,57 @@ import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import type { InvitationPreview } from '@/lib/types'
 
-/** /convite/:token: cria a conta (ou confirma uma existente) e entra na empresa. */
+import { AuthFrame } from './AuthFrame'
+
+/** /convite/:token: cria a conta (ou confirma uma existente) e entra na empresa. O `?e=` vem
+ * só no link enviado por e-mail e confirma o endereço da conta. */
 export function AcceptInvitationPage() {
   const { token = '' } = useParams()
+  const [params] = useSearchParams()
+  const emailProof = params.get('e') ?? undefined
   const preview = useQuery({
-    queryKey: ['invitation', token],
+    queryKey: ['invitation', token, emailProof],
     queryFn: () =>
-      api<InvitationPreview>(`/auth/invitations/${encodeURIComponent(token)}/`, { retryOnUnauthorized: false }),
+      api<InvitationPreview>(`/auth/invitations/${encodeURIComponent(token)}/`, {
+        query: { e: emailProof },
+        retryOnUnauthorized: false,
+      }),
     retry: false,
     staleTime: Infinity,
   })
 
   return (
-    <main className="grid min-h-dvh place-items-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <p className="text-[15px] font-semibold tracking-tight text-brand-fg">AtendePro</p>
-        {preview.isPending ? (
-          <Spinner className="mt-6 flex" label="Abrindo convite" />
-        ) : preview.isError ? (
-          <>
-            <h1 className="mt-6 text-2xl font-semibold tracking-tight">Convite indisponível</h1>
-            <p className="mt-2 text-sm text-graphite">
-              {preview.error instanceof ApiError && preview.error.status === 404
-                ? 'Este link expirou, já foi usado ou foi cancelado. Peça um novo a quem convidou você.'
-                : 'Não foi possível abrir o convite. Verifique a internet e recarregue a página.'}
-            </p>
-            <Link to="/entrar" className="mt-6 inline-block text-sm font-medium text-brand-fg hover:underline">
-              Ir para o login
-            </Link>
-          </>
-        ) : (
-          <AcceptForm token={token} invitation={preview.data} />
-        )}
-      </div>
-    </main>
+    <AuthFrame>
+      {preview.isPending ? (
+        <Spinner className="mt-6 flex" label="Abrindo convite" />
+      ) : preview.isError ? (
+        <>
+          <h1 className="mt-6 text-2xl font-semibold tracking-tight">Convite indisponível</h1>
+          <p className="mt-2 text-sm text-graphite">
+            {preview.error instanceof ApiError && preview.error.status === 404
+              ? 'Este link expirou, já foi usado ou foi cancelado. Peça um novo a quem convidou você.'
+              : 'Não foi possível abrir o convite. Verifique a internet e recarregue a página.'}
+          </p>
+          <Link to="/entrar" className="mt-6 inline-block text-sm font-medium text-brand-fg hover:underline">
+            Ir para o login
+          </Link>
+        </>
+      ) : (
+        <AcceptForm token={token} emailProof={emailProof} invitation={preview.data} />
+      )}
+    </AuthFrame>
   )
 }
 
-function AcceptForm({ token, invitation }: { token: string; invitation: InvitationPreview }) {
+function AcceptForm({
+  token,
+  emailProof,
+  invitation,
+}: {
+  token: string
+  emailProof?: string
+  invitation: InvitationPreview
+}) {
   const { state, acceptInvitation } = useAuth()
   const { select } = useTenant()
   const navigate = useNavigate()
@@ -59,7 +72,8 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
   const [errors, setErrors] = useState<{ full_name?: string; password?: string; confirm?: string }>({})
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const newAccount = !invitation.has_account
+  const [useCurrentPassword, setUseCurrentPassword] = useState(false)
+  const newAccount = !invitation.has_account && !useCurrentPassword
   const otherSession = state.status === 'authenticated' && state.me.email !== invitation.email
 
   const submit = async () => {
@@ -73,7 +87,12 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
 
     setSubmitting(true)
     try {
-      const tenantId = await acceptInvitation(token, newAccount ? { full_name: fullName.trim(), password } : { password })
+      const tenantId = await acceptInvitation(
+        token,
+        newAccount
+          ? { full_name: fullName.trim(), password, email_proof: emailProof }
+          : { password, email_proof: emailProof },
+      )
       select(tenantId)
       navigate('/agenda', { replace: true })
     } catch (exception) {
@@ -94,7 +113,33 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
       <p className="mt-1 text-sm text-graphite">
         Você foi convidado como {ROLE_LABELS[invitation.role].toLowerCase()}.{' '}
         {newAccount ? 'Crie sua senha para começar.' : 'Você já tem conta no AtendePro: confirme sua senha.'}
+        {invitation.has_account && (
+          <>
+            {' '}
+            <Link to="/esqueci-senha" className="font-medium text-brand-fg hover:underline">
+              Esqueci minha senha
+            </Link>
+          </>
+        )}
       </p>
+      {invitation.unconfirmed_account && (
+        <p className="mt-4 rounded-md bg-brand-soft px-3 py-2 text-sm">
+          {useCurrentPassword
+            ? 'Entre com a senha que você já usa no AtendePro para manter seus outros acessos.'
+            : 'Este e-mail já tem uma conta. Se você sabe a senha dela, use-a para manter seus outros acessos. Criar uma nova senha desativa os acessos anteriores.'}{' '}
+          <button
+            type="button"
+            className="font-medium text-brand-fg hover:underline"
+            onClick={() => {
+              setUseCurrentPassword(!useCurrentPassword)
+              setErrors({})
+              setError(null)
+            }}
+          >
+            {useCurrentPassword ? 'Criar uma nova senha' : 'Usar minha senha atual'}
+          </button>
+        </p>
+      )}
       {otherSession && (
         <p className="mt-4 rounded-md bg-brand-soft px-3 py-2 text-sm">
           Este navegador está conectado como {state.me.email}. Ao aceitar, ele passa a usar a conta de {invitation.email}.
@@ -119,11 +164,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
         )}
         <Field
           label={newAccount ? 'Crie uma senha' : 'Sua senha'}
-          hint={
-            newAccount
-              ? 'Pelo menos 8 caracteres, sem ser só números ou uma senha comum. Se este e-mail já tinha uma senha criada por outro convite, ela deixa de valer e os acessos anteriores precisam ser liberados de novo.'
-              : undefined
-          }
+          hint={newAccount ? 'Pelo menos 8 caracteres, sem ser só números ou uma senha comum.' : undefined}
           error={errors.password}
         >
           <Input

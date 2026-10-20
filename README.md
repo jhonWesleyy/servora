@@ -23,7 +23,9 @@ Desenvolvido por [@jhonWesleyy](https://github.com/jhonWesleyy).
 - **Orçamentos** com itens, desconto, validade e envio do resumo pelo WhatsApp; um
   orçamento aprovado vira **ordem de serviço** com responsável, previsão e andamento.
 - **Configurações**: serviços, profissionais com expediente semanal, folgas e bloqueios,
-  dados da empresa (fuso horário e cor de destaque) e **equipe** com convites por link.
+  dados da empresa (fuso horário e cor de destaque) e **equipe** com convites por e-mail
+  (ou link pelo WhatsApp).
+- **Conta**: confirmação de e-mail e "Esqueci minha senha" por link enviado ao endereço da conta.
 - **Multiempresa de verdade**: cada registro pertence a uma empresa, e toda consulta é
   filtrada por ela; uma pessoa pode trabalhar em mais de uma empresa com papéis diferentes.
 - **Multissegmento**: o vocabulário das telas muda conforme o segmento ("Barbeiro" ou
@@ -73,6 +75,9 @@ Detalhes em [`docs/architecture.md`](docs/architecture.md) e nas decisões regis
   ([ADR 0005](docs/adr/0005-confirmacoes-automaticas-redis.md)).
 - **Convites por link de uso único** (o banco guarda só o hash do token), com as regras de
   quem pode dar ou tirar acesso de quem ([ADR 0004](docs/adr/0004-convites-por-link.md)).
+- **E-mails com fila no banco**: gravados na transação da ação, enviados logo após o commit e
+  reenviados se o provedor falhar; o corpo (que leva links com token) é apagado depois do
+  envio, o registro sai da fila depois de 90 dias, e "esqueci minha senha" não revela quem tem conta ([ADR 0007](docs/adr/0007-envio-de-email.md)).
 
 ## Como rodar localmente
 
@@ -88,7 +93,8 @@ cp .env.example .env            # ajuste os valores
 uv sync
 uv run python manage.py migrate
 uv run python manage.py seed_demo   # dados de demonstração (só com DEBUG)
-uv run python manage.py runserver
+uv run python manage.py runserver   # os e-mails aparecem neste log em desenvolvimento
+uv run python manage.py send_emails --loop   # outro terminal: novas tentativas e e-mails de senha (aparecem aqui)
 
 # 3. Frontend (http://localhost:5173, encaminha /api para o Django)
 cd frontend
@@ -125,7 +131,9 @@ cd frontend     && npm test && npm run typecheck && npm run lint && npm run buil
 core_saas/
   common/         bases compartilhadas (modelo por empresa, mixins de view, documentos com itens)
   tenants/        empresas, sequências numéricas por empresa
-  identity/       usuários, vínculos, login JWT, convites
+  identity/       usuários, vínculos, login JWT, convites, confirmação de e-mail e nova senha
+  emails/         fila de saída de e-mails e os modelos das mensagens
+  conversations/  chat interno (repassa ao serviço de Mensagens)
   permissions/    papéis e códigos de permissão
   crm/            clientes, etiquetas, consentimentos
   scheduling/     serviços, profissionais, expediente, bloqueios, horários, disponibilidade
@@ -144,8 +152,8 @@ docs/             arquitetura e ADRs
 ## Roteiro
 
 1. **Fase 1** (concluída): Core, esqueleto do Messaging, contratos internos e o painel web.
-2. **Fase 2** (em andamento): Redis, worker, confirmações automáticas e chat interno já
-   prontos; falta o envio de e-mail (inclui confirmação de endereço nos convites).
+2. **Fase 2** (em andamento): Redis, worker, confirmações automáticas, chat interno e envio de
+   e-mail já prontos; falta levar o processamento dos webhooks para o worker.
 3. **Fase 3**: integração real com WhatsApp e Instagram, políticas de IA por empresa e
    transferência para atendimento humano.
 4. **Fase 4**: cobrança recorrente e observabilidade avançada.

@@ -1,33 +1,10 @@
 import type { ComponentType } from 'react'
-import { Navigate, Outlet, createBrowserRouter } from 'react-router'
+import { Navigate, createBrowserRouter } from 'react-router'
 
+import { RequireAnonymous, RequireAuth, RequireTenant } from '@/app/guards'
 import { RouteError } from '@/app/RouteError'
-import { FullPageSpinner } from '@/components/ui/feedback'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { AppShell } from '@/features/layout/AppShell'
-import { SelectTenantPage } from '@/features/tenants/SelectTenantPage'
-import { useAuth } from '@/lib/auth'
-import { useTenant } from '@/lib/tenant'
-
-function RequireAnonymous() {
-  const { state } = useAuth()
-  if (state.status === 'loading') return <FullPageSpinner />
-  return state.status === 'authenticated' ? <Navigate to="/" replace /> : <Outlet />
-}
-
-function RequireAuth() {
-  const { state } = useAuth()
-  if (state.status === 'loading') return <FullPageSpinner />
-  return state.status === 'anonymous' ? <Navigate to="/entrar" replace /> : <Outlet />
-}
-
-/** Sem empresa escolhida, a única tela possível é a de escolha. */
-function RequireTenant() {
-  const { membership, tenant } = useTenant()
-  if (!membership) return <SelectTenantPage />
-  if (!tenant) return <FullPageSpinner />
-  return <Outlet />
-}
 
 type SettingsModule = typeof import('@/features/settings/routes')
 
@@ -65,6 +42,19 @@ export const router = createBrowserRouter([
         // Funciona com ou sem login: aceitar o convite entra como a pessoa convidada.
         path: '/convite/:token',
         lazy: async () => ({ Component: (await import('@/features/auth/AcceptInvitationPage')).AcceptInvitationPage }),
+      },
+      // Links recebidos por e-mail: funcionam com ou sem login.
+      {
+        path: '/confirmar-email/:token',
+        lazy: async () => ({ Component: (await import('@/features/auth/ConfirmEmailPage')).ConfirmEmailPage }),
+      },
+      {
+        path: '/esqueci-senha',
+        lazy: async () => ({ Component: (await import('@/features/auth/PasswordPages')).ForgotPasswordPage }),
+      },
+      {
+        path: '/redefinir-senha/:token',
+        lazy: async () => ({ Component: (await import('@/features/auth/PasswordPages')).ResetPasswordPage }),
       },
       {
         element: <RequireAnonymous />,

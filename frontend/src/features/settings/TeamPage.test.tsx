@@ -58,12 +58,13 @@ describe('TeamPage', () => {
     expect(carlos.getByRole('button', { name: 'Desativar acesso' })).toBeInTheDocument()
   })
 
-  it('shows the one-time link after creating an invitation', async () => {
+  it('confirms the e-mail and shows the one-time link after creating an invitation', async () => {
     createInvitation.mockResolvedValue({ id: 'i', email: 'nova@x.com', role: 'staff', token: 'tok123' })
     render(<TeamPage />)
     await userEvent.click(screen.getByRole('button', { name: 'Convidar pessoa' }))
     await userEvent.type(screen.getByLabelText('E-mail'), 'nova@x.com')
-    await userEvent.click(screen.getByRole('button', { name: 'Criar link de convite' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar convite' }))
+    expect(await screen.findByText(/Enviamos o convite para nova@x.com/)).toBeInTheDocument()
 
     expect(createInvitation).toHaveBeenCalledWith({ email: 'nova@x.com', role: 'staff' })
     expect(await screen.findByLabelText('Link de convite')).toHaveValue('http://app/convite/tok123')
