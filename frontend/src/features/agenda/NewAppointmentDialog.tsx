@@ -49,11 +49,11 @@ const newCustomerSchema = z.object({
 type NewCustomer = z.infer<typeof newCustomerSchema>
 
 /**
- * Novo horário: serviço, profissional, dia, horário livre (vindo da API) e
+ * Nova visita: serviço, técnico, dia, horário livre (vindo da API) e
  * cliente (busca ou cadastro rápido). Se o dia estiver cheio, sugere o próximo livre.
  */
 export function NewAppointmentDialog({ open, onOpenChange, defaults, services, professionals, onCreated }: Props) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const timeZone = tenant.timezone
 
   // A página remonta esta janela a cada abertura (`key`), então o estado parte de `defaults`.
@@ -114,7 +114,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
       ]
         .filter(Boolean)
         .join(', ')
-    : `Escolha o serviço, o horário e o ${terms.customer.toLowerCase()}.`
+    : 'Escolha o serviço, o horário e o cliente.'
 
   const submit = async () => {
     setError(null)
@@ -155,7 +155,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={terms.newAppointment} className="sm:max-w-2xl">
+    <Dialog open={open} onOpenChange={onOpenChange} title="Nova visita" className="sm:max-w-2xl">
       <form
         noValidate
         onSubmit={(event) => {
@@ -185,7 +185,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
               ))}
             </Select>
           </Field>
-          <Field label={terms.professional}>
+          <Field label="Técnico">
             <Select
               value={professionalId}
               onChange={(event) => {
@@ -193,7 +193,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
                 pickSlot(null)
               }}
             >
-              <option value="">Qualquer um</option>
+              <option value="">Qualquer técnico disponível</option>
               {availableProfessionals.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -247,7 +247,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
         </fieldset>
 
         <fieldset className="grid gap-2">
-          <legend className="mb-1.5 text-sm font-medium">{terms.customer}</legend>
+          <legend className="mb-1.5 text-sm font-medium">Cliente</legend>
           {customer ? (
             <div className="flex items-center justify-between gap-3 rounded-md border border-rule bg-paper px-3 py-2">
               <span>
@@ -267,7 +267,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
                 <Input type="tel" inputMode="tel" autoComplete="off" {...customerForm.register('phone')} />
               </Field>
               <Button variant="link" className="justify-self-start sm:col-span-2" onClick={() => setCreatingCustomer(false)}>
-                Buscar um {terms.customer.toLowerCase()} cadastrado
+                Buscar um cliente cadastrado
               </Button>
             </div>
           ) : (
@@ -278,7 +278,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
                 setCreatingCustomer(true)
               }}
               invalid={showErrors}
-              label={terms.customer}
+              label="Cliente"
             />
           )}
         </fieldset>

@@ -1,6 +1,6 @@
 /**
  * Datas e horas. Os horários aparecem no fuso da empresa (Tenant.timezone), não no
- * do navegador: quem acessa de outro fuso continua vendo o dia do estabelecimento.
+ * do navegador: quem acessa de outro fuso continua vendo o dia da empresa.
  * Dias trafegam como "AAAA-MM-DD", o formato dos filtros da API.
  */
 import { addDays, format, parseISO } from 'date-fns'

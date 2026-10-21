@@ -12,7 +12,7 @@ import { capitalize } from '@/lib/utils'
 
 /**
  * /confirmar/:token: página que o cliente final abre pelo link da mensagem de
- * confirmação. Sem login; o link vale só para aquele horário.
+ * confirmação. Sem login; o link vale só para aquela visita.
  */
 export function ConfirmAppointmentPage() {
   const { token = '' } = useParams()
@@ -34,13 +34,13 @@ export function ConfirmAppointmentPage() {
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-sm">
         {appointment.isPending ? (
-          <Spinner className="flex" label="Abrindo seu horário" />
+          <Spinner className="flex" label="Abrindo sua visita" />
         ) : appointment.isError ? (
           <>
             <h1 className="text-2xl font-semibold tracking-tight">Link indisponível</h1>
             <p className="mt-2 text-sm text-graphite">
               {appointment.error instanceof ApiError && appointment.error.status === 404
-                ? 'Este link não é válido. Peça um novo ao estabelecimento.'
+                ? 'Este link não é válido. Peça um novo à empresa.'
                 : 'Não foi possível abrir o link. Verifique a internet e recarregue a página.'}
             </p>
           </>
@@ -89,7 +89,7 @@ function AppointmentCard({
         <dd className="text-base font-semibold">{when}</dd>
         <dt className="sr-only">Serviço</dt>
         <dd className="text-graphite">
-          {appointment.service} com {appointment.professional}
+          {appointment.service} com o técnico {appointment.professional}
         </dd>
       </dl>
 
@@ -97,17 +97,17 @@ function AppointmentCard({
         {appointment.status === 'confirmed' && (
           <p className="flex items-center gap-2 font-medium text-confirmed">
             <CalendarCheck2 className="size-5" aria-hidden />
-            Horário confirmado. Até lá!
+            Visita confirmada. O técnico chega no horário combinado.
           </p>
         )}
         {appointment.status === 'cancelled' && (
           <p className="flex items-center gap-2 font-medium">
             <CalendarX2 className="size-5" aria-hidden />
-            Horário cancelado. Para remarcar, fale com o estabelecimento.
+            Visita cancelada. Para remarcar, fale com a empresa.
           </p>
         )}
         {!appointment.can_respond && appointment.status !== 'cancelled' && appointment.status !== 'confirmed' && (
-          <p className="text-sm text-graphite">Este horário não pode mais ser alterado por aqui.</p>
+          <p className="text-sm text-graphite">Esta visita não pode mais ser alterada por aqui.</p>
         )}
       </div>
 
@@ -115,12 +115,12 @@ function AppointmentCard({
         <div className="mt-4 grid gap-2">
           {appointment.status !== 'confirmed' && (
             <Button className="h-11" disabled={busy} onClick={() => onRespond('confirm')}>
-              Confirmar presença
+              Confirmar visita
             </Button>
           )}
           {askingCancel ? (
             <div className="grid gap-2 rounded-lg border border-rule bg-surface p-3">
-              <p className="text-sm">Cancelar este horário? Ele fica livre para outra pessoa.</p>
+              <p className="text-sm">Cancelar esta visita? O técnico deixa de ir no horário combinado.</p>
               <div className="flex gap-2">
                 <Button variant="danger" disabled={busy} onClick={() => onRespond('cancel')}>
                   Sim, cancelar
@@ -132,7 +132,7 @@ function AppointmentCard({
             </div>
           ) : (
             <Button variant="secondary" className="h-11" disabled={busy} onClick={() => onAskCancel(true)}>
-              Não vou poder ir
+              Não vou poder receber
             </Button>
           )}
         </div>

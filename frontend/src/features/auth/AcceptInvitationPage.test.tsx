@@ -13,7 +13,7 @@ const respond = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 const preview = (hasAccount: boolean, unconfirmedAccount = false) => ({
-  tenant_name: 'Barbearia Demo',
+  tenant_name: 'Clima Demo',
   email: 'nova@example.com',
   role: 'staff',
   has_account: hasAccount,
@@ -25,7 +25,7 @@ const me = {
   id: 'u1',
   email: 'nova@example.com',
   full_name: 'Nova',
-  memberships: [{ tenant_id: 't1', tenant_name: 'Barbearia Demo', tenant_slug: 'demo', role: 'staff', permissions: [] }],
+  memberships: [{ tenant_id: 't1', tenant_name: 'Clima Demo', tenant_slug: 'demo', role: 'staff', permissions: [] }],
 }
 
 function renderPage(fetchMock: ReturnType<typeof vi.fn>, entry = '/convite/abc') {
@@ -56,12 +56,12 @@ describe('AcceptInvitationPage', () => {
         return respond(200, { access: 'token', tenant_id: 't1' })
       }
       if (url.endsWith('/me/')) return respond(200, me)
-      if (url.endsWith('/tenant/')) return respond(200, { id: 't1', name: 'Barbearia Demo', settings: {} })
+      if (url.endsWith('/tenant/')) return respond(200, { id: 't1', name: 'Clima Demo', settings: {} })
       return respond(401, {}) // no session on load
     })
     renderPage(fetchMock, '/convite/abc?e=prova')
 
-    expect(await screen.findByRole('heading', { name: 'Entrar em Barbearia Demo' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Entrar em Clima Demo' })).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Seu nome'), 'Nova Pessoa')
     await userEvent.type(screen.getByLabelText('Crie uma senha'), 's3nha-forte!')
     await userEvent.type(screen.getByLabelText('Repita a senha'), 'outra')
@@ -100,7 +100,7 @@ describe('AcceptInvitationPage', () => {
         return respond(200, { access: 'token', tenant_id: 't1' })
       }
       if (url.endsWith('/me/')) return respond(200, me)
-      if (url.endsWith('/tenant/')) return respond(200, { id: 't1', name: 'Barbearia Demo', settings: {} })
+      if (url.endsWith('/tenant/')) return respond(200, { id: 't1', name: 'Clima Demo', settings: {} })
       return respond(401, {})
     })
     renderPage(fetchMock, '/convite/abc?e=prova')

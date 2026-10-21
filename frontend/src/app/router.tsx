@@ -32,10 +32,17 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       {
-        // Página do cliente final (sem login): confirmar ou cancelar pelo link recebido.
+        // Página do cliente final (sem login): confirmar ou cancelar a visita pelo link recebido.
         path: '/confirmar/:token',
         lazy: async () => ({
           Component: (await import('@/features/public/ConfirmAppointmentPage')).ConfirmAppointmentPage,
+        }),
+      },
+      {
+        // Página do cliente final (sem login): aprovar ou recusar o orçamento pelo link recebido.
+        path: '/orcamento/:token',
+        lazy: async () => ({
+          Component: (await import('@/features/public/QuoteApprovalPage')).QuoteApprovalPage,
         }),
       },
       {
@@ -104,8 +111,8 @@ export const router = createBrowserRouter([
                     children: [
                       { index: true, lazy: settings((m) => m.SettingsIndex) },
                       { path: 'servicos', lazy: settings((m) => m.ServicesRoute) },
-                      { path: 'profissionais', lazy: settings((m) => m.ProfessionalsRoute) },
-                      { path: 'profissionais/:professionalId', lazy: settings((m) => m.ProfessionalRoute) },
+                      { path: 'tecnicos', lazy: settings((m) => m.ProfessionalsRoute) },
+                      { path: 'tecnicos/:professionalId', lazy: settings((m) => m.ProfessionalRoute) },
                       { path: 'bloqueios', lazy: settings((m) => m.TimeOffRoute) },
                       { path: 'equipe', lazy: settings((m) => m.TeamRoute) },
                       { path: 'empresa', lazy: settings((m) => m.CompanyRoute) },

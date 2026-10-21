@@ -13,9 +13,9 @@ const respond = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 const appointment = (overrides = {}) => ({
-  business_name: 'Barbearia Demo',
+  business_name: 'Clima Demo',
   customer_first_name: 'Ana',
-  service: 'Corte',
+  service: 'Limpeza de split',
   professional: 'Carlos',
   starts_at: '2026-10-23T17:00:00Z',
   ends_at: '2026-10-23T17:30:00Z',
@@ -48,10 +48,10 @@ describe('ConfirmAppointmentPage', () => {
     renderPage(fetchMock)
 
     expect(await screen.findByText('Sexta-feira, 23 de outubro, às 14:00')).toBeInTheDocument()
-    expect(screen.getByText('Corte com Carlos')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmar presença' }))
-    expect(await screen.findByText('Horário confirmado. Até lá!')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Confirmar presença' })).not.toBeInTheDocument()
+    expect(screen.getByText('Limpeza de split com o técnico Carlos')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar visita' }))
+    expect(await screen.findByText('Visita confirmada. O técnico chega no horário combinado.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmar visita' })).not.toBeInTheDocument()
   })
 
   it('asks before cancelling', async () => {
@@ -62,10 +62,10 @@ describe('ConfirmAppointmentPage', () => {
     )
     renderPage(fetchMock)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Não vou poder ir' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Não vou poder receber' }))
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }))
-    expect(await screen.findByText(/Horário cancelado/)).toBeInTheDocument()
+    expect(await screen.findByText(/Visita cancelada/)).toBeInTheDocument()
   })
 
   it('explains an invalid link', async () => {
@@ -78,13 +78,13 @@ describe('confirmationMessage', () => {
   it('builds the WhatsApp text with the link', () => {
     const row = {
       customer_name: 'Ana Souza',
-      service_name: 'Corte',
+      service_name: 'Limpeza de split',
       professional_name: 'Carlos',
       starts_at: '2026-10-23T17:00:00Z',
       confirmation_url: 'http://localhost:5173/confirmar/tok',
     } as ConfirmationRow
-    expect(confirmationMessage(row, 'Barbearia Demo', 'America/Sao_Paulo')).toBe(
-      'Olá, Ana! Lembrete do seu horário em Barbearia Demo: Corte com Carlos, sexta-feira, 23 de outubro, às 14:00.\n\n' +
+    expect(confirmationMessage(row, 'Clima Demo', 'America/Sao_Paulo')).toBe(
+      'Olá, Ana! Lembrete da visita técnica de Clima Demo: Limpeza de split com o técnico Carlos, sexta-feira, 23 de outubro, às 14:00.\n\n' +
         'Confirme ou cancele por aqui: http://localhost:5173/confirmar/tok',
     )
   })

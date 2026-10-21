@@ -1,4 +1,4 @@
-import { MessageCircle } from 'lucide-react'
+import { Link2, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
@@ -124,7 +124,8 @@ export function QuotePage() {
   )
 }
 
-/** Mensagem para o cliente, enviada pelo WhatsApp da própria recepção (nada é enviado automaticamente). */
+/** Mensagem para o cliente, enviada pelo WhatsApp da própria empresa (nada é enviado automaticamente),
+ * com o link para ele aprovar ou recusar sozinho. */
 export function quoteMessage(quote: Quote, companyName: string) {
   const lines = quote.items.map(
     (item) => `• ${item.quantity.replace(/\.00$/, '').replace('.', ',')} x ${item.description}: ${formatMoney(item.total ?? 0)}`,
@@ -139,6 +140,7 @@ export function quoteMessage(quote: Quote, companyName: string) {
     // O mês abreviado já termina em ponto ("30 de out.").
     ...(quote.valid_until ? [`Válido até ${formatDayShort(quote.valid_until)}`] : []),
     ...(quote.notes ? ['', quote.notes] : []),
+    ...(quote.approval_url ? ['', `Para aprovar ou recusar, use este link: ${quote.approval_url}`] : []),
   ].join('\n')
 }
 
@@ -152,6 +154,7 @@ function QuoteDetail({ quote }: { quote: Quote }) {
   const remove = useDeleteQuote()
   const [validUntil, setValidUntil] = useState(quote.valid_until ?? '')
   const [dialog, setDialog] = useState<'reject' | 'delete' | null>(null)
+  const [copied, setCopied] = useState(false)
   const timeZone = tenant.timezone
   const manage = can('quotes.manage')
   const status = QUOTE_STATUS[quote.status]
@@ -164,6 +167,15 @@ function QuoteDetail({ quote }: { quote: Quote }) {
       navigate(`/ordens/${workOrder.id}`)
     } else {
       toast({ message })
+    }
+  }
+  const copyLink = async () => {
+    if (!quote.approval_url) return
+    try {
+      await navigator.clipboard.writeText(quote.approval_url)
+      setCopied(true)
+    } catch {
+      toast({ tone: 'error', message: 'Não foi possível copiar. Use o botão do WhatsApp.' })
     }
   }
   const tryRun = (action: QuoteAction, message: string) =>
@@ -208,13 +220,24 @@ function QuoteDetail({ quote }: { quote: Quote }) {
               </a>
             </Button>
           )}
+          {quote.approval_url && (
+            <Button variant="secondary" onClick={() => void copyLink()}>
+              <Link2 aria-hidden />
+              {copied ? 'Link copiado' : 'Copiar link'}
+            </Button>
+          )}
           {manage && quote.status === 'draft' && (
             <>
               <Button variant="ghost" className="text-danger hover:text-danger" onClick={() => setDialog('delete')}>
                 Excluir
               </Button>
-              <Button disabled={act.isPending} onClick={() => void tryRun('send', `Orçamento #${quote.number} marcado como enviado.`)}>
-                Marcar como enviado
+              <Button
+                disabled={act.isPending}
+                onClick={() =>
+                  void tryRun('send', `Orçamento #${quote.number} pronto. Envie pelo WhatsApp para o cliente aprovar pelo link.`)
+                }
+              >
+                Gerar link para o cliente
               </Button>
             </>
           )}
@@ -227,8 +250,13 @@ function QuoteDetail({ quote }: { quote: Quote }) {
                 Recusado
               </Button>
               <Button
+                variant="secondary"
                 disabled={act.isPending || quote.is_expired}
-                title={quote.is_expired ? 'Vencido: edite e envie de novo com outra validade.' : undefined}
+                title={
+                  quote.is_expired
+                    ? 'Vencido: edite e envie de novo com outra validade.'
+                    : 'Para quando o cliente aprovou por telefone ou pessoalmente.'
+                }
                 onClick={() => void tryRun('approve', `Orçamento #${quote.number} aprovado.`)}
               >
                 Aprovado
@@ -253,9 +281,15 @@ function QuoteDetail({ quote }: { quote: Quote }) {
         </div>
       </header>
 
+      {quote.status === 'sent' && !quote.is_expired && (
+        <p className="mt-4 rounded-md bg-brand-soft px-3 py-2 text-sm">
+          Esperando o cliente. Quando ele aprovar pelo link, a ordem de serviço é aberta sozinha. Se ele responder por
+          telefone, registre com "Aprovado" ou "Recusado".
+        </p>
+      )}
       {quote.is_expired && manage && (
         <p className="mt-4 rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
-          A validade passou. Para aprovar, use "Editar", ajuste a data e marque como enviado de novo.
+          A validade passou. Use "Editar", ajuste a data e gere um novo link para o cliente.
         </p>
       )}
 

@@ -3,11 +3,11 @@ import { Check, CheckCheck, UserX, X, type LucideIcon } from 'lucide-react'
 import type { AppointmentStatus } from '@/lib/types'
 
 export const STATUS_LABELS: Record<AppointmentStatus, string> = {
-  scheduled: 'Agendado',
-  confirmed: 'Confirmado',
-  completed: 'Concluído',
-  cancelled: 'Cancelado',
-  no_show: 'Não compareceu',
+  scheduled: 'Agendada',
+  confirmed: 'Confirmada',
+  completed: 'Concluída',
+  cancelled: 'Cancelada',
+  no_show: 'Cliente ausente',
 }
 
 /** Estilos dos blocos na grade: a faixa à esquerda leva a cor da situação. */
@@ -27,7 +27,7 @@ export const PILL_STYLES: Record<AppointmentStatus, string> = {
   cancelled: 'bg-ink/5 text-graphite',
 }
 
-/** Agendado ou confirmado: o horário ainda pode mudar de situação. */
+/** Agendada ou confirmada: a visita ainda pode mudar de situação. */
 export function isOpen(status: AppointmentStatus) {
   return status === 'scheduled' || status === 'confirmed'
 }

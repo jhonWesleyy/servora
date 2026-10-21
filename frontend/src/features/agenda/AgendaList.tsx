@@ -29,7 +29,7 @@ export function AgendaList({ professionals, appointments, timeZone, pastUntil, e
     <div className="grid gap-3">
       {professionals.length > 1 && (
         <ChoiceChips
-          legend="Filtrar por profissional"
+          legend="Filtrar por técnico"
           tone="brand"
           options={[{ value: '', label: 'Todos' }, ...professionals.map((p) => ({ value: p.id, label: p.name }))]}
           value={professionalId}

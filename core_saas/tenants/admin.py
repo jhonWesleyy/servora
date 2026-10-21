@@ -5,7 +5,7 @@ from tenants.models import Tenant
 
 @admin.register(Tenant)
 class TenantAdmin(admin.ModelAdmin):
-    list_display = ["name", "slug", "niche", "is_active", "created_at"]
-    list_filter = ["niche", "is_active"]
+    list_display = ["name", "slug", "segment", "is_active", "created_at"]
+    list_filter = ["segment", "is_active"]
     search_fields = ["name", "slug"]
     prepopulated_fields = {"slug": ["name"]}

@@ -2,14 +2,14 @@
 
 export type Role = 'owner' | 'admin' | 'staff'
 
-export type Niche =
-  | 'barbershop'
-  | 'clinic'
-  | 'salon'
-  | 'aesthetics'
-  | 'workshop'
-  | 'consulting'
-  | 'school'
+/** Ramo de serviço técnico da empresa (ADR 0008). Não muda os textos das telas. */
+export type Segment =
+  | 'hvac'
+  | 'appliance_repair'
+  | 'pest_control'
+  | 'maintenance'
+  | 'electrical'
+  | 'plumbing'
   | 'other'
 
 export interface Membership {
@@ -70,7 +70,7 @@ export interface Tenant {
   id: string
   name: string
   slug: string
-  niche: Niche
+  segment: Segment
   timezone: string
   settings: { accent_color?: string; [key: string]: unknown }
 }
@@ -147,7 +147,7 @@ export interface Slot {
 }
 
 export type CustomerStatus = 'lead' | 'active' | 'inactive'
-export type CustomerSource = 'manual' | 'walk_in' | 'whatsapp' | 'instagram' | 'referral' | 'other'
+export type CustomerSource = 'manual' | 'walk_in' | 'phone' | 'whatsapp' | 'google' | 'instagram' | 'referral' | 'other'
 export type ConsentChannel = 'whatsapp' | 'instagram' | 'email' | 'sms'
 
 /** Consentimento atual (LGPD) para um canal; sem registro significa sem consentimento. */
@@ -232,6 +232,26 @@ export interface Quote extends PricedDocument {
   rejection_reason: string
   work_order: string | null
   work_order_number: number | null
+  /** Link para o cliente aprovar ou recusar sozinho; só existe enquanto o orçamento está enviado. */
+  approval_url: string | null
+}
+
+/** O orçamento como o cliente o vê no link de aprovação (`/public/quotes/<token>/`). */
+export interface PublicQuote {
+  business_name: string
+  customer_first_name: string
+  number: number
+  items: { description: string; quantity: string; unit_price: string; total: string }[]
+  subtotal: string
+  discount: string
+  total: string
+  valid_until: string | null
+  notes: string
+  /** Aprovado e convertido em OS aparecem os dois como `approved`; um orçamento revisado invalida o link. */
+  status: 'sent' | 'approved' | 'rejected'
+  is_expired: boolean
+  decided_at: string | null
+  can_respond: boolean
 }
 
 export type WorkOrderStatus = 'open' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled'

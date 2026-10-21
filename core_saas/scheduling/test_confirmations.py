@@ -22,10 +22,12 @@ TOKEN = "token-de-teste"
 
 @pytest.fixture
 def make_appointment(tenant):
-    """Cria horários direto no banco (a regra de expediente é testada em tests.py)."""
+    """Cria visitas direto no banco (a regra de expediente é testada em tests.py)."""
     customer = Customer.objects.create(tenant=tenant, full_name="Ana Souza", phone="5511987654321")
     professional = Professional.objects.create(tenant=tenant, name="Carlos")
-    service = Service.objects.create(tenant=tenant, name="Corte", duration_minutes=30, price=Decimal("50.00"))
+    service = Service.objects.create(
+        tenant=tenant, name="Limpeza de split", duration_minutes=30, price=Decimal("50.00")
+    )
 
     def make(in_hours, status=AppointmentStatus.SCHEDULED, **extra):
         starts_at = timezone.now() + timedelta(hours=in_hours)

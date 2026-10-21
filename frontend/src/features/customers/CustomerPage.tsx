@@ -35,14 +35,13 @@ import {
 /** Ficha do cliente: resumo, histórico, documentos, dados cadastrais e consentimentos (LGPD). */
 export function CustomerPage() {
   const { customerId = '' } = useParams()
-  const { terms } = useCurrentTenant()
   const customer = useCustomer(customerId)
 
   return (
     <div className="px-4 py-5 md:px-8 md:py-7">
       <Link to=".." relative="path" className="inline-flex items-center gap-1 text-sm text-graphite hover:text-ink">
         <ChevronLeft className="size-4" aria-hidden />
-        {terms.customers}
+        Clientes
       </Link>
       {customer.isPending ? (
         <Spinner className="mt-6 flex" />
@@ -60,7 +59,7 @@ export function CustomerPage() {
 }
 
 function CustomerDetail({ customer }: { customer: Customer }) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const { can } = useTenant()
   const toast = useToast()
   const [booking, setBooking] = useState(false)
@@ -81,7 +80,7 @@ function CustomerDetail({ customer }: { customer: Customer }) {
         {can('scheduling.manage') && customer.status !== 'inactive' && (
           <Button onClick={() => setBooking(true)} disabled={!services.data || !professionals.data}>
             <CalendarPlus aria-hidden />
-            {terms.newAppointment}
+            Nova visita
           </Button>
         )}
       </header>
@@ -107,7 +106,7 @@ function CustomerDetail({ customer }: { customer: Customer }) {
           professionals={professionals.data}
           onCreated={(appointment) =>
             toast({
-              message: `${terms.appointment} de ${customer.full_name} marcado para ${formatTime(appointment.starts_at, timeZone)}, ${formatDayLong(dayOf(appointment.starts_at, timeZone))}.`,
+              message: `Visita de ${customer.full_name} marcada para ${formatTime(appointment.starts_at, timeZone)}, ${formatDayLong(dayOf(appointment.starts_at, timeZone))}.`,
             })
           }
         />
@@ -151,7 +150,7 @@ function ContactLinks({ customer }: { customer: Customer }) {
 }
 
 function Summary({ customer }: { customer: Customer }) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const timeZone = tenant.timezone
   const visits = useCustomerCount(customer.id, 'completed')
   const noShows = useCustomerCount(customer.id, 'no_show')
@@ -159,20 +158,20 @@ function Summary({ customer }: { customer: Customer }) {
 
   return (
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-4">
-      <SummaryItem label={`Próximo ${terms.appointment.toLowerCase()}`}>
+      <SummaryItem label="Próxima visita">
         {next ? (
           <Link to={`/agenda?dia=${dayOf(next, timeZone)}`} className="hover:underline">
             {formatDateShort(next, timeZone)}, {formatTime(next, timeZone)}
           </Link>
         ) : (
-          <span className="text-graphite">Nenhum</span>
+          <span className="text-graphite">Nenhuma</span>
         )}
       </SummaryItem>
       <SummaryItem label="Última visita">
         {customer.last_visit_at ? formatDateShort(customer.last_visit_at, timeZone) : <span className="text-graphite">Nenhuma</span>}
       </SummaryItem>
       <SummaryItem label="Visitas">{visits.data ?? '…'}</SummaryItem>
-      <SummaryItem label="Faltas">
+      <SummaryItem label="Cliente ausente">
         <span className={cn(noShows.data ? 'text-warn' : undefined)}>{noShows.data ?? '…'}</span>
       </SummaryItem>
     </dl>
@@ -189,7 +188,7 @@ function SummaryItem({ label, children }: { label: string; children: ReactNode }
 }
 
 function History({ customerId }: { customerId: string }) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const timeZone = tenant.timezone
   const history = useCustomerHistory(customerId)
   const rows = history.data?.pages.flatMap((page) => page.results) ?? []
@@ -207,7 +206,7 @@ function History({ customerId }: { customerId: string }) {
           <ErrorMessage>Não foi possível carregar o histórico. Recarregue a página.</ErrorMessage>
         ) : rows.length === 0 ? (
           <EmptyState>
-            Nenhum {terms.appointment.toLowerCase()} ainda.
+            Nenhuma visita ainda.
           </EmptyState>
         ) : (
           <>
@@ -423,7 +422,7 @@ function ConsentSection({ customer }: { customer: Customer }) {
   )
 }
 
-const CONSENT_SOURCES = ['Pessoalmente, na recepção', 'Por mensagem no próprio canal', 'Por telefone', 'Ficha ou formulário assinado']
+const CONSENT_SOURCES = ['Pessoalmente, no atendimento', 'Por mensagem no próprio canal', 'Por telefone', 'Ficha ou formulário assinado']
 
 /** Registrar autorização exige dizer como ela foi obtida; isso vai para o registro de auditoria (LGPD). */
 function GrantConsentDialog({

@@ -165,6 +165,7 @@ REST_FRAMEWORK = {
         # Convites criados ou reenviados por pessoa (cada um manda um e-mail).
         "invitations": env.str("DJANGO_THROTTLE_INVITATIONS", default="30/hour"),
         "public_confirmation": env.str("DJANGO_THROTTLE_PUBLIC_CONFIRMATION", default="30/min"),
+        "public_quote": env.str("DJANGO_THROTTLE_PUBLIC_QUOTE", default="30/min"),
     },
 }
 

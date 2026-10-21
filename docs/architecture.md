@@ -1,5 +1,9 @@
 # Arquitetura do Projeto
 
+## Publico
+
+Pequenas empresas de servicos tecnicos (de 1 a 10 tecnicos): climatizacao e refrigeracao, assistencia tecnica, controle de pragas, manutencao predial e residencial, eletrica e hidraulica, comecando por Sao Paulo. O fluxo central e o pedido do cliente virar orcamento, o orcamento aprovado pelo cliente virar ordem de servico, e a visita do tecnico ser agendada, confirmada e concluida. Ver ADR 0008.
+
 ## Decisao Arquitetural
 
 O projeto sera construido como uma arquitetura hibrida controlada:
@@ -86,7 +90,7 @@ core_saas/
 
 - Empresas.
 - Configuracoes por empresa.
-- Nicho de atuacao.
+- Ramo de servico tecnico (segmento).
 - Dados de isolamento multi-tenant.
 
 `identity`
@@ -113,12 +117,12 @@ core_saas/
 
 `scheduling`
 
-- Agenda.
+- Agenda dos tecnicos.
 - Servicos.
-- Profissionais.
+- Tecnicos e expediente.
 - Disponibilidade.
 - Bloqueios.
-- Reservas.
+- Visitas.
 - Confirmacoes.
 
 `quotes`
@@ -126,7 +130,7 @@ core_saas/
 - Orcamentos.
 - Itens.
 - Validade.
-- Aprovacao.
+- Aprovacao pelo cliente por link assinado (abre a ordem de servico na hora).
 - Conversao para ordem de servico.
 
 `work_orders`
@@ -437,36 +441,44 @@ Mensagem recebida
 Regras:
 
 - A IA nao deve executar acoes criticas sem confirmacao transacional no Django.
-- A IA pode sugerir horarios, mas a reserva real deve ocorrer no modulo de agenda do Django.
-- A IA deve ter escopo limitado por tenant, nicho e plano.
+- A IA pode sugerir horarios de visita, mas o agendamento real deve ocorrer no modulo de agenda do Django.
+- A IA deve ter escopo limitado por tenant, segmento e plano, e e opcional: vem depois das automacoes sem IA.
 - Toda execucao de IA deve registrar provider, modelo, custo estimado e resultado operacional.
 
 ## Estrategia de Evolucao
 
-Fase 1:
+Fase 1 (concluida):
 
 - Django Core SaaS.
 - FastAPI Messaging & AI com estrutura basica.
 - PostgreSQL.
 - Contratos internos simples.
 
-Fase 2:
+Fase 2 (concluida):
 
 - Redis para filas, rate limit e tarefas.
 - Confirmacoes automaticas.
 - Chat interno.
-- Logs de integracao.
+- Envio de e-mail.
 
-Fase 3:
+Fase 3 (em andamento): operacao de servicos tecnicos.
 
-- Integracao real com WhatsApp.
-- Integracao real com Instagram.
-- IA com politicas por tenant.
-- Handoff humano.
+- Aprovacao do orcamento pelo cliente por link (pronta).
+- Endereco do atendimento.
+- Tela do tecnico no celular com as visitas do dia.
+- Fechamento da ordem de servico com fotos e assinatura do cliente.
+- PDF de orcamento e de ordem de servico.
+- Manutencao recorrente com lembrete (por exemplo, PMOC de climatizacao).
 
 Fase 4:
 
-- Billing recorrente.
+- Planos e cobranca das empresas, com plano gratis para um tecnico sozinho.
+
+Fase 5:
+
+- WhatsApp oficial num plano superior, com o custo repassado. Nunca bibliotecas nao oficiais.
+- IA opcional, com limite por plano.
+- Processamento dos webhooks no worker.
 - Observabilidade avancada.
 - Separacao de banco do microservico se necessario.
 - Extracao de novos servicos apenas por necessidade real.

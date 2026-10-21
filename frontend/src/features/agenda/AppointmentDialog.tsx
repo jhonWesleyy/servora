@@ -19,10 +19,10 @@ import { RescheduleForm } from './RescheduleForm'
 import { PILL_STYLES, STATUS_LABELS, isOpen } from './status'
 
 const DONE_MESSAGES: Record<AppointmentAction, string> = {
-  confirm: 'confirmado',
-  complete: 'concluído',
-  'no-show': 'marcado como falta',
-  cancel: 'cancelado',
+  confirm: 'confirmada',
+  complete: 'concluída',
+  'no-show': 'registrada com cliente ausente',
+  cancel: 'cancelada',
 }
 
 interface Props {
@@ -33,14 +33,14 @@ interface Props {
   onCancelled: (appointment: Appointment) => void
 }
 
-/** Detalhes de um horário com as ações permitidas na situação atual (confirmar, concluir, falta, cancelar, remarcar). */
+/** Detalhes de uma visita com as ações permitidas na situação atual (confirmar, concluir, cliente ausente, cancelar, remarcar). */
 export function AppointmentDialog({ appointment, ...props }: Props) {
-  // Com `key` pelo id, o formulário de cancelamento e os erros nunca passam para outro horário.
+  // Com `key` pelo id, o formulário de cancelamento e os erros nunca passam para outra visita.
   return appointment ? <AppointmentDetails key={appointment.id} appointment={appointment} {...props} /> : null
 }
 
 function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props & { appointment: Appointment }) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const { can } = useTenant()
   const action = useAppointmentAction()
   // Qual painel de ação está aberto abaixo dos detalhes.
@@ -56,7 +56,7 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
     try {
       await action.mutateAsync({ id: appointment.id, action: name, reason })
       if (name === 'cancel') onCancelled(appointment)
-      else onDone(`${terms.appointment} de ${appointment.customer_name} ${DONE_MESSAGES[name]}.`)
+      else onDone(`Visita de ${appointment.customer_name} ${DONE_MESSAGES[name]}.`)
       onClose()
     } catch (exception) {
       setError(describeError(exception))
@@ -101,7 +101,7 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
         )}
         {can('crm.view') && (
           <>
-            <dt className="text-graphite">{terms.customer}</dt>
+            <dt className="text-graphite">Cliente</dt>
             <dd>
               <Link to={`/clientes/${appointment.customer}`} className="font-medium text-brand-fg hover:underline">
                 Ver ficha e histórico
@@ -151,10 +151,10 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
             Remarcar
           </Button>
           <Button variant="secondary" onClick={() => void run('no-show')} disabled={action.isPending}>
-            Marcar falta
+            Cliente ausente
           </Button>
           <Button variant="ghost" className="text-danger hover:text-danger sm:ml-auto" onClick={() => setMode('cancel')}>
-            Cancelar {terms.appointment.toLowerCase()}
+            Cancelar visita
           </Button>
         </div>
       )}
@@ -166,7 +166,7 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
           </Field>
           <div className="flex gap-2">
             <Button variant="danger" onClick={() => void run('cancel')} disabled={action.isPending}>
-              Cancelar {terms.appointment.toLowerCase()}
+              Cancelar visita
             </Button>
             <Button variant="secondary" onClick={() => setMode('actions')}>
               Voltar
@@ -181,7 +181,7 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
           onBack={() => setMode('actions')}
           onDone={(updated) => {
             onDone(
-              `${terms.appointment} de ${updated.customer_name} remarcado para ${formatTime(updated.starts_at, timeZone)}, ${formatDayLong(dayOf(updated.starts_at, timeZone))}, com ${updated.professional_name}.`,
+              `Visita de ${updated.customer_name} remarcada para ${formatTime(updated.starts_at, timeZone)}, ${formatDayLong(dayOf(updated.starts_at, timeZone))}, com ${updated.professional_name}.`,
             )
             onClose()
           }}

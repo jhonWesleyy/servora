@@ -32,11 +32,11 @@ import { useNowMinutes } from './useNowMinutes'
 import { WeekView, weekStartOf } from './WeekView'
 
 /**
- * Tela principal da recepção: agenda do dia (grade ou lista no celular) ou da
- * semana, com navegação por dia, atalhos de teclado e criação de horários.
+ * Tela principal do escritório: agenda do dia (grade ou lista no celular) ou da
+ * semana, com navegação por dia, atalhos de teclado e criação de visitas.
  */
 export function AgendaPage() {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const timeZone = tenant.timezone
   const today = todayIn(timeZone)
 
@@ -65,11 +65,11 @@ export function AgendaPage() {
   const toast = useToast()
   const restore = useCreateAppointment()
 
-  // "Desfazer" depois de cancelar agenda de novo o mesmo horário (um cancelado não
+  // "Desfazer" depois de cancelar agenda de novo a mesma visita (uma cancelada não
   // pode ser reaberto, então o histórico guarda o cancelamento e o novo agendamento).
   const handleCancelled = (appointment: Appointment) => {
     toast({
-      message: `${terms.appointment} de ${appointment.customer_name} cancelado.`,
+      message: `Visita de ${appointment.customer_name} cancelada.`,
       action: {
         label: 'Desfazer',
         onClick: () => {
@@ -81,7 +81,7 @@ export function AgendaPage() {
               starts_at: appointment.starts_at,
               notes: appointment.notes,
             })
-            .then(() => toast({ message: `${terms.appointment} de ${appointment.customer_name} restaurado.` }))
+            .then(() => toast({ message: `Visita de ${appointment.customer_name} restaurada.` }))
             .catch((error: unknown) =>
               toast({
                 tone: 'error',
@@ -93,7 +93,7 @@ export function AgendaPage() {
     })
   }
 
-  // Cancelados liberam o horário: saem da grade e são listados abaixo dela.
+  // Canceladas liberam o horário: saem da grade e são listadas abaixo dela.
   const { active, cancelled } = useMemo(() => {
     const all = appointments.data ?? []
     return {
@@ -157,13 +157,13 @@ export function AgendaPage() {
               ? ' '
               : week
                 ? count === 0
-                  ? `Nenhum ${terms.appointment.toLowerCase()} nesta semana.`
-                  : `${count} ${count === 1 ? terms.appointment.toLowerCase() : terms.appointments.toLowerCase()} na semana.`
+                  ? 'Nenhuma visita nesta semana.'
+                  : `${count} ${count === 1 ? 'visita' : 'visitas'} na semana.`
                 : nobodyWorks && count === 0
                 ? 'Ninguém atende neste dia.'
                 : count === 0
-                ? `Nenhum ${terms.appointment.toLowerCase()} marcado.`
-                : `${count} ${count === 1 ? terms.appointment.toLowerCase() : terms.appointments.toLowerCase()} ${count === 1 ? 'marcado' : 'marcados'}.`}
+                ? 'Nenhuma visita marcada.'
+                : `${count} ${count === 1 ? 'visita marcada' : 'visitas marcadas'}.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -241,11 +241,11 @@ export function AgendaPage() {
           <Button
             onClick={() => setNewDefaults({ day })}
             disabled={loading || failed}
-            title={`${terms.newAppointment} (N)`}
+            title="Nova visita (N)"
             aria-keyshortcuts="N"
           >
             <Plus aria-hidden />
-            {terms.newAppointment}
+            Nova visita
           </Button>
         </div>
       </header>
@@ -260,9 +260,9 @@ export function AgendaPage() {
           </>
         ) : professionals.data.length === 0 ? (
           <div className="rounded-lg border border-dashed border-rule-strong bg-surface px-6 py-10 text-center">
-            <p className="font-medium">Nenhum {terms.professional.toLowerCase()} cadastrado.</p>
+            <p className="font-medium">Nenhum técnico cadastrado.</p>
             <p className="mt-1 text-sm text-graphite">
-              Cadastre {terms.professionals.toLowerCase()}, serviços e horários de atendimento para começar a agendar.
+              Cadastre os técnicos, os serviços e o expediente de cada um para começar a agendar visitas.
             </p>
           </div>
         ) : week ? (
@@ -284,7 +284,7 @@ export function AgendaPage() {
             appointments={active}
             timeZone={timeZone}
             pastUntil={when === 'past' ? 24 * 60 : when === 'today' ? (now ?? 0) : null}
-            emptyMessage={nobodyWorks ? 'Ninguém atende neste dia.' : `Nenhum ${terms.appointment.toLowerCase()} marcado.`}
+            emptyMessage={nobodyWorks ? 'Nenhum técnico trabalha neste dia.' : 'Nenhuma visita marcada.'}
             onSelectAppointment={setSelected}
           />
         ) : (
@@ -306,7 +306,7 @@ export function AgendaPage() {
 
       {!week && cancelled.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-sm font-semibold">Cancelados neste dia</h2>
+          <h2 className="text-sm font-semibold">Canceladas neste dia</h2>
           <ul className="mt-2 divide-y divide-rule rounded-lg border border-rule bg-surface text-sm">
             {cancelled.map((appointment) => (
               <li key={appointment.id}>
@@ -338,7 +338,7 @@ export function AgendaPage() {
           professionals={professionals.data}
           onCreated={(appointment) => {
             toast({
-              message: `${terms.appointment} de ${appointment.customer_name} às ${formatTime(appointment.starts_at, timeZone)} agendado.`,
+              message: `Visita de ${appointment.customer_name} às ${formatTime(appointment.starts_at, timeZone)} agendada.`,
             })
             const created = dayOf(appointment.starts_at, timeZone)
             const visible = week ? created >= weekStart && created <= weekEnd : created === day

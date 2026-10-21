@@ -1,16 +1,15 @@
 import { Navigate, NavLink, Outlet } from 'react-router'
 
 import { NoAccess } from '@/components/RequirePermission'
-import { useCurrentTenant, useTenant } from '@/lib/tenant'
+import { useTenant } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 
 /** Abas de configuração e quem pode vê-las (a API exige os mesmos códigos). */
 export function useSettingsTabs() {
   const { can } = useTenant()
-  const { terms } = useCurrentTenant()
   return [
     { to: 'servicos', label: 'Serviços', allowed: can('scheduling.configure') },
-    { to: 'profissionais', label: terms.professionals, allowed: can('scheduling.configure') },
+    { to: 'tecnicos', label: 'Técnicos', allowed: can('scheduling.configure') },
     { to: 'bloqueios', label: 'Folgas e bloqueios', allowed: can('scheduling.manage') },
     { to: 'equipe', label: 'Equipe', allowed: can('members.view') },
     { to: 'empresa', label: 'Empresa', allowed: can('tenant.manage') },

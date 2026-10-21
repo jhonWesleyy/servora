@@ -1,13 +1,13 @@
-"""Automação de confirmação de horários.
+"""Automação de confirmação das visitas técnicas.
 
-1. O worker chama `request_confirmations` periodicamente. O Core devolve os horários
-   que precisam do pedido (já marcados como pedidos, para nunca sair em dobro) e cada
-   um vira uma mensagem na fila de saída da conversa do cliente.
+1. O worker chama `request_confirmations` periodicamente. O Core devolve as visitas
+   que precisam do pedido (já marcadas como pedidas, para nunca sair em dobro) e cada
+   uma vira uma mensagem na fila de saída da conversa do cliente.
 2. Quando o cliente responde, `handle_reply` lê "SIM" ou "NÃO" e repassa ao Core, que é
    quem confirma ou cancela de verdade (a automação nunca muda a agenda sozinha).
-3. A resposta de volta ("confirmado", "cancelado") também vai pela fila de saída.
+3. A resposta de volta ("confirmada", "cancelada") também vai pela fila de saída.
 
-O texto da mensagem é decidido aqui; os dados do horário vêm do Core.
+O texto da mensagem é decidido aqui; os dados da visita vêm do Core.
 """
 
 import logging
@@ -61,9 +61,9 @@ def request_text(item: DueConfirmation) -> str:
     first_name = item.customer_name.split(" ")[0] or "tudo bem"
     when = describe_when(item.starts_at, item.timezone)
     return (
-        f"Olá, {first_name}! Lembrete do seu horário em {item.business_name}: "
-        f"{item.service} com {item.professional}, {when}.\n\n"
-        "Responda SIM para confirmar ou NÃO se não puder ir.\n"
+        f"Olá, {first_name}! Lembrete da visita técnica de {item.business_name}: "
+        f"{item.service} com o técnico {item.professional}, {when}.\n\n"
+        "Responda SIM para confirmar ou NÃO se não puder receber o técnico nesse horário.\n"
         f"Se preferir, use o link: {item.confirmation_url}"
     )
 
@@ -99,7 +99,7 @@ async def _sending_account(session: AsyncSession, tenant_id) -> ChannelAccount |
 
 
 async def request_confirmations(session: AsyncSession, core: CoreClient) -> RequestResult:
-    """Coloca na fila de saída um pedido de confirmação para cada horário que o Core indicar."""
+    """Coloca na fila de saída um pedido de confirmação para cada visita que o Core indicar."""
     result = RequestResult()
     try:
         items = await core.confirmations.claim_due()
@@ -111,7 +111,7 @@ async def request_confirmations(session: AsyncSession, core: CoreClient) -> Requ
     for item in items:
         account = await _sending_account(session, item.tenant_id)
         if account is None:
-            # A recepção ainda pode confirmar pela tela "Confirmações" com o link.
+            # O escritório ainda pode confirmar pela tela "Confirmações" com o link.
             result.skip("no_channel")
             continue
         if not item.phone:
@@ -139,9 +139,9 @@ async def request_confirmations(session: AsyncSession, core: CoreClient) -> Requ
 
 
 REPLIES = {
-    "confirmed": "Prontinho, seu horário está confirmado. Até lá!",
-    "cancelled": "Tudo bem, seu horário foi cancelado. Se quiser remarcar, é só responder aqui.",
-    "closed": "Esse horário não pode mais ser alterado por aqui. Fale com a gente para combinar.",
+    "confirmed": "Prontinho, sua visita está confirmada. O técnico chega no horário combinado.",
+    "cancelled": "Tudo bem, a visita foi cancelada. Se quiser remarcar, é só responder aqui.",
+    "closed": "Essa visita não pode mais ser alterada por aqui. Fale com a gente para combinar.",
 }
 
 

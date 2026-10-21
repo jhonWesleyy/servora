@@ -145,7 +145,7 @@ class RespondToConfirmationView(InternalAPIView):
             pk=data["appointment_id"], tenant_id=data["tenant_id"], tenant__is_active=True
         ).first()
         if appointment is None:
-            return Response({"detail": "Horário não encontrado."}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"detail": "Visita não encontrada."}, status=status.HTTP_404_NOT_FOUND)
         try:
             appointment = confirmations.respond(appointment, data["response"], via=data["channel"])
         except DjangoValidationError as exc:

@@ -18,7 +18,7 @@ const appointment = (id: string, professional: Professional, startsAt: string, c
   professional: professional.id,
   professional_name: professional.name,
   service: 's',
-  service_name: 'Corte',
+  service_name: 'Limpeza de split',
   starts_at: startsAt,
   ends_at: startsAt,
   status: 'scheduled',

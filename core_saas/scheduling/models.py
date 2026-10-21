@@ -95,11 +95,12 @@ class TimeOff(TenantScopedModel):
 
 
 class AppointmentStatus(models.TextChoices):
-    SCHEDULED = "scheduled", "Agendado"
-    CONFIRMED = "confirmed", "Confirmado"
-    COMPLETED = "completed", "Concluído"
-    CANCELLED = "cancelled", "Cancelado"
-    NO_SHOW = "no_show", "Não compareceu"
+    SCHEDULED = "scheduled", "Agendada"
+    CONFIRMED = "confirmed", "Confirmada"
+    COMPLETED = "completed", "Concluída"
+    CANCELLED = "cancelled", "Cancelada"
+    # O técnico foi ao local e não havia ninguém para recebê-lo.
+    NO_SHOW = "no_show", "Cliente ausente"
 
 
 # Situações que liberam o horário do profissional.
@@ -117,6 +118,8 @@ ALLOWED_TRANSITIONS = {
 
 
 class Appointment(TenantScopedModel):
+    """Uma visita do técnico ao cliente para realizar um serviço (ADR 0008)."""
+
     customer = models.ForeignKey("crm.Customer", on_delete=models.PROTECT, related_name="appointments")
     professional = models.ForeignKey(Professional, on_delete=models.PROTECT, related_name="appointments")
     service = models.ForeignKey(Service, on_delete=models.PROTECT, related_name="appointments")

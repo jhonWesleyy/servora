@@ -18,7 +18,9 @@ export const STATUS_PILLS: Record<CustomerStatus, string> = {
 export const SOURCE_LABELS: Record<CustomerSource, string> = {
   manual: 'Cadastro manual',
   walk_in: 'Balcão',
+  phone: 'Telefone',
   whatsapp: 'WhatsApp',
+  google: 'Google',
   instagram: 'Instagram',
   referral: 'Indicação',
   other: 'Outro',
@@ -31,7 +33,7 @@ export const CHANNEL_LABELS: Record<ConsentChannel, string> = {
   instagram: 'Instagram',
 }
 
-/** Campos digitados pela recepção; a API normaliza o telefone e tem a palavra final. */
+/** Campos digitados pelo escritório; a API normaliza o telefone e tem a palavra final. */
 export const customerSchema = z.object({
   full_name: z.string().trim().min(2, 'Informe o nome.').max(150),
   phone: z
@@ -41,7 +43,7 @@ export const customerSchema = z.object({
   email: z.union([z.literal(''), z.email('E-mail inválido.')]),
   birth_date: z.string(),
   status: z.enum(['active', 'lead', 'inactive']),
-  source: z.enum(['manual', 'walk_in', 'whatsapp', 'instagram', 'referral', 'other']),
+  source: z.enum(['manual', 'walk_in', 'phone', 'whatsapp', 'google', 'instagram', 'referral', 'other']),
   notes: z.string().max(2000),
 })
 export type CustomerForm = z.infer<typeof customerSchema>

@@ -1,7 +1,7 @@
-"""Páginas públicas do cliente final (sem login): confirmar ou cancelar um horário.
+"""Páginas públicas do cliente final (sem login): confirmar ou cancelar uma visita.
 
-Quem tem o link fala por aquele horário, e só por ele. As respostas mostram o
-mínimo para a pessoa reconhecer o horário (nada de telefone, e-mail ou valores).
+Quem tem o link fala por aquela visita, e só por ela. As respostas mostram o
+mínimo para a pessoa reconhecer a visita (nada de telefone, e-mail ou valores).
 """
 
 from rest_framework import status
@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from scheduling import confirmations
 
-INVALID_LINK = {"detail": "Link inválido. Peça um novo ao estabelecimento."}
+INVALID_LINK = {"detail": "Link inválido. Peça um novo à empresa."}
 
 
 class PublicConfirmationView(APIView):

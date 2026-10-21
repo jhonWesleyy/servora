@@ -61,7 +61,7 @@ class ProfessionalSerializer(serializers.ModelSerializer):
             if self.instance is not None:
                 taken = taken.exclude(pk=self.instance.pk)
             if taken.exists():
-                raise serializers.ValidationError("Este membro já está vinculado a outro profissional.")
+                raise serializers.ValidationError("Este membro já está vinculado a outro técnico.")
         return membership
 
 
@@ -147,7 +147,7 @@ class WorkingHoursSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             overlapping = overlapping.exclude(pk=self.instance.pk)
         if overlapping.exists():
-            raise serializers.ValidationError("Conflita com outro horário deste profissional no mesmo dia.")
+            raise serializers.ValidationError("Conflita com outro intervalo do expediente deste técnico no mesmo dia.")
         return attrs
 
 
@@ -209,7 +209,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
     service = TenantPrimaryKeyRelatedField(queryset=Service.objects.all())
     # Nomes para exibição, para as telas da agenda não precisarem de consultas extras.
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
-    # Permite à recepção ligar ou mandar mensagem ao cliente direto da agenda.
+    # Permite ao escritório ligar ou mandar mensagem ao cliente direto da agenda.
     customer_phone = serializers.CharField(source="customer.phone", read_only=True)
     professional_name = serializers.CharField(source="professional.name", read_only=True)
     service_name = serializers.CharField(source="service.name", read_only=True)
@@ -250,7 +250,9 @@ class AppointmentSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         instance = self.instance
         if instance is not None and instance.status not in (AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED):
-            raise serializers.ValidationError("Agendamentos concluídos, cancelados ou faltas não podem ser alterados.")
+            raise serializers.ValidationError(
+                "Visitas concluídas, canceladas ou sem cliente no local não podem ser alteradas."
+            )
 
         # Reconfere o horário só quando muda algo que o afeta, para editar as observações
         # não falhar depois que o expediente mudou.
@@ -330,7 +332,7 @@ class AppointmentViewSet(
     @action(detail=False, methods=["get"])
     def confirmations(self, request):
         """Horários em aberto de um dia (`?date=`, padrão: amanhã) com o link de confirmação
-        de cada um, para a recepção enviar pelo WhatsApp. O link permite cancelar, então
+        de cada uma, para o escritório enviar pelo WhatsApp. O link permite cancelar, então
         exige a permissão de gerenciar a agenda, não só a de ver."""
         if not role_has_permission(request.membership.role, MANAGE):
             raise PermissionDenied("Seu papel não permite enviar confirmações.")

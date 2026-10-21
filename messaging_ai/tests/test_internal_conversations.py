@@ -65,7 +65,7 @@ async def test_other_tenants_conversation_is_not_found(client, make_account):
 
 
 async def test_reply_is_queued_marks_read_and_shows_in_history(client, session, account):
-    await incoming(client, account, text="Tem horário amanhã?")
+    await incoming(client, account, text="Vocês atendem amanhã de manhã?")
     tenant = {"tenant_id": str(account.tenant_id)}
     conversation_id = (await client.get("/internal/v1/conversations", params=tenant, headers=AUTH)).json()["results"][
         0

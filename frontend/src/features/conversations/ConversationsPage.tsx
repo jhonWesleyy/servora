@@ -32,7 +32,7 @@ const CHANNEL_LABELS: Record<Conversation['channel'], string> = {
   instagram: 'Instagram',
 }
 
-// Na URL: nada = abertas (o que a recepção quer ver quase sempre).
+// Na URL: nada = abertas (o que o escritório quer ver quase sempre).
 const FILTERS = [
   { value: '', label: 'Abertas', api: 'open' },
   { value: 'closed', label: 'Encerradas', api: 'closed' },

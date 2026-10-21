@@ -16,23 +16,23 @@ import { capitalize } from '@/lib/utils'
 import { useAppointmentAction, useConfirmations } from './api'
 import { PILL_STYLES, STATUS_LABELS } from './status'
 
-/** Mensagem que a recepção envia do próprio WhatsApp, com o link para o cliente responder. */
+/** Mensagem que o escritório envia do próprio WhatsApp, com o link para o cliente responder. */
 export function confirmationMessage(row: ConfirmationRow, businessName: string, timeZone: string) {
   const firstName = row.customer_name.split(' ')[0]
   const when = `${formatDayLong(dayOf(row.starts_at, timeZone))}, às ${formatTime(row.starts_at, timeZone)}`
   return (
-    `Olá, ${firstName}! Lembrete do seu horário em ${businessName}: ${row.service_name} com ` +
+    `Olá, ${firstName}! Lembrete da visita técnica de ${businessName}: ${row.service_name} com o técnico ` +
     `${row.professional_name}, ${when}.\n\nConfirme ou cancele por aqui: ${row.confirmation_url}`
   )
 }
 
 /**
  * Confirmações do dia (padrão: amanhã). A automação já pede a confirmação a quem tem
- * canal configurado; esta tela mostra quem respondeu e deixa a recepção cobrar o resto
- * pelo WhatsApp dela ou marcar como confirmado quem confirmou por telefone.
+ * canal configurado; esta tela mostra quem respondeu e deixa o escritório cobrar o resto
+ * pelo WhatsApp dela ou marcar como confirmada a visita de quem confirmou por telefone.
  */
 export function ConfirmationsPage() {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const timeZone = tenant.timezone
   const tomorrow = shiftDay(todayIn(timeZone), 1)
   const [params, setParams] = useSearchParams()
@@ -54,7 +54,7 @@ export function ConfirmationsPage() {
           <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">Confirmações</h1>
           <p className="mt-1 text-sm text-graphite">
             {capitalize(formatDayLong(day))}
-            {rows.length > 0 && `. ${confirmed} de ${rows.length} confirmados.`}
+            {rows.length > 0 && `. ${confirmed} de ${rows.length} confirmadas.`}
           </p>
         </div>
         <div className="flex items-center rounded-md border border-rule-strong bg-surface">
@@ -78,7 +78,7 @@ export function ConfirmationsPage() {
         ) : confirmations.isError ? (
           <ErrorMessage>{describeError(confirmations.error)}</ErrorMessage>
         ) : rows.length === 0 ? (
-          <EmptyState>Nenhum {terms.appointment.toLowerCase()} em aberto neste dia.</EmptyState>
+          <EmptyState>Nenhuma visita em aberto neste dia.</EmptyState>
         ) : (
           <ul className="divide-y divide-rule rounded-lg border border-rule bg-surface">
             {rows.map((row) => (
@@ -92,7 +92,7 @@ export function ConfirmationsPage() {
 }
 
 function ConfirmationItem({ row }: { row: ConfirmationRow }) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const toast = useToast()
   const action = useAppointmentAction()
   const [copied, setCopied] = useState(false)
@@ -111,7 +111,7 @@ function ConfirmationItem({ row }: { row: ConfirmationRow }) {
   const markConfirmed = () =>
     action
       .mutateAsync({ id: row.id, action: 'confirm' })
-      .then(() => toast({ message: `${terms.appointment} de ${row.customer_name} confirmado.` }))
+      .then(() => toast({ message: `Visita de ${row.customer_name} confirmada.` }))
       .catch((exception: unknown) => toast({ tone: 'error', message: describeError(exception) }))
 
   return (

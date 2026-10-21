@@ -36,7 +36,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "conversations.reply",
         }
     ),
-    # Recepção e profissionais: o dia a dia de clientes, horários, orçamentos e OS,
+    # Escritório e técnicos: o dia a dia de clientes, visitas, orçamentos e OS,
     # mas não o catálogo de serviços, os profissionais nem o expediente.
     Role.STAFF: frozenset(
         {

@@ -48,17 +48,22 @@ def test_staff_cannot_update_tenant(tenant, make_member, api_for):
 
 def test_admin_updates_tenant_and_is_audited(tenant, make_member, api_for):
     member = make_member(tenant, role=Role.ADMIN)
-    response = api_for(member.user, tenant).patch(URL, {"name": "Alfa Premium", "slug": "hack"}, format="json")
+    payload = {"name": "Alfa Premium", "segment": "hvac", "slug": "hack"}
+    response = api_for(member.user, tenant).patch(URL, payload, format="json")
 
     assert response.status_code == 200
     tenant.refresh_from_db()
-    assert tenant.name == "Alfa Premium"
+    assert (tenant.name, tenant.segment) == ("Alfa Premium", "hvac")
     assert tenant.slug == "alfa"  # read-only
 
     log = AuditLog.objects.get(action="tenant.updated")
     assert log.tenant == tenant
     assert log.actor == member.user
-    assert log.changes == {"name": "Alfa Premium"}
+    assert log.changes == {"name": "Alfa Premium", "segment": "hvac"}
+
+    # Only the technical-service segments exist (ADR 0008).
+    old = api_for(member.user, tenant).patch(URL, {"segment": "barbershop"}, format="json")
+    assert old.status_code == 400 and "segment" in old.json()
 
 
 def test_accent_color_must_be_hex(tenant, make_member, api_for):

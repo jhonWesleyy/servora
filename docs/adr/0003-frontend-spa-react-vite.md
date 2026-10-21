@@ -2,7 +2,7 @@
 
 ## Status
 
-Aceito.
+Aceito. O vocabulário por nicho (`terms.ts`) foi retirado pela [ADR 0008](0008-foco-em-servicos-tecnicos.md): as telas usam um vocabulário só, de serviços técnicos.
 
 ## Contexto
 

@@ -8,7 +8,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, setTenantId } from './api'
 import { useAuth } from './auth'
 import { applyBrand, resetBrand } from './brand'
-import { termsFor, type Terms } from './terms'
 import type { Membership, Tenant } from './types'
 
 const STORAGE_KEY = 'atendepro.tenant'
@@ -17,7 +16,6 @@ interface TenantContextValue {
   memberships: Membership[]
   membership: Membership | null
   tenant: Tenant | null
-  terms: Terms
   select: (tenantId: string) => void
   clear: () => void
   /** Para esconder o que o papel não permite; a API confere de qualquer jeito. */
@@ -43,7 +41,7 @@ function writeStored(value: string | null) {
   }
 }
 
-/** Empresa escolhida, seus dados (nome, fuso, cor), vocabulário do segmento e permissões do papel. */
+/** Empresa escolhida, seus dados (nome, fuso, cor) e permissões do papel. */
 export function TenantProvider({ children }: { children: ReactNode }) {
   const { state } = useAuth()
   const queryClient = useQueryClient()
@@ -90,7 +88,6 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       memberships,
       membership,
       tenant: tenant && tenant.id === tenantId ? tenant : null,
-      terms: termsFor(tenant?.niche),
       select,
       clear,
       can: (permission: string) => !!membership?.permissions.includes(permission),
@@ -108,7 +105,7 @@ export function useTenant() {
 
 /** Para telas que só renderizam com a empresa carregada (dentro de <RequireTenant>). */
 export function useCurrentTenant() {
-  const { tenant, membership, terms } = useTenant()
+  const { tenant, membership } = useTenant()
   if (!tenant || !membership) throw new Error('useCurrentTenant used before a tenant was loaded')
-  return { tenant, membership, terms }
+  return { tenant, membership }
 }

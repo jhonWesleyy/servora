@@ -7,9 +7,11 @@ from audit.services import record
 from common.document_serializers import LineItemSerializer, PricedDocumentSerializer
 from common.serializers import TenantPrimaryKeyRelatedField
 from common.views import TenantScopedMixin, search_documents, uuid_param
-from crm.models import Customer, CustomerStatus
+from crm.models import Customer
 from permissions.roles import role_has_permission
+from quotes.approvals import approval_url
 from quotes.models import Quote, QuoteItem, QuoteStatus
+from quotes.services import promote_lead
 from work_orders.api import WorkOrderSerializer
 from work_orders.services import create_from_quote
 
@@ -31,6 +33,7 @@ class QuoteSerializer(PricedDocumentSerializer):
     is_expired = serializers.BooleanField(read_only=True)
     work_order = serializers.SerializerMethodField()
     work_order_number = serializers.SerializerMethodField()
+    approval_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Quote
@@ -53,6 +56,7 @@ class QuoteSerializer(PricedDocumentSerializer):
             "rejection_reason",
             "work_order",
             "work_order_number",
+            "approval_url",
             "created_at",
             "updated_at",
         ]
@@ -72,6 +76,10 @@ class QuoteSerializer(PricedDocumentSerializer):
         work_order = getattr(quote, "work_order", None)
         return str(work_order.id) if work_order is not None else None
 
+    def get_approval_url(self, quote):
+        # Só existe enquanto o cliente pode responder: link de um envio, que vale até a decisão.
+        return approval_url(quote) if quote.status == QuoteStatus.SENT else None
+
     def get_work_order_number(self, quote):
         work_order = getattr(quote, "work_order", None)
         return work_order.number if work_order is not None else None
@@ -86,7 +94,8 @@ class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     """Orçamentos. Só rascunhos podem ser editados ou excluídos. Filtros: `status`, `customer`, `q`.
 
     Ações: `send`, `approve`, `reject` (`{"reason"}`), `revise` (volta para rascunho),
-    `convert` (aprovado → OS; também exige `work_orders.manage`).
+    `convert` (aprovado → OS; também exige `work_orders.manage`). Enviado, o orçamento traz
+    `approval_url`, o link para o cliente aprovar ou recusar sozinho (`quotes.approvals`).
     """
 
     queryset = Quote.objects.select_related("tenant", "customer", "work_order").prefetch_related("items")
@@ -132,13 +141,7 @@ class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
         quote = self._locked_quote()
-        extra = {}
-        customer = quote.customer
-        if customer.status == CustomerStatus.LEAD:
-            # Orçamento aprovado transforma o lead em cliente.
-            customer.status = CustomerStatus.ACTIVE
-            customer.save(update_fields=["status", "updated_at"])
-            extra["customer_promoted_from_lead"] = True
+        extra = {"customer_promoted_from_lead": True} if promote_lead(quote) else {}
         self._transition(quote, QuoteStatus.APPROVED, extra_changes=extra)
         return self._respond(quote)
 

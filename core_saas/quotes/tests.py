@@ -22,8 +22,8 @@ def customer(tenant):
 
 
 @pytest.fixture
-def haircut(tenant):
-    return Service.objects.create(tenant=tenant, name="Corte", duration_minutes=30, price=Decimal("50.00"))
+def cleaning(tenant):
+    return Service.objects.create(tenant=tenant, name="Limpeza de split", duration_minutes=30, price=Decimal("50.00"))
 
 
 @pytest.fixture
@@ -32,13 +32,13 @@ def client(tenant, make_member, api_for):
 
 
 @pytest.fixture
-def create_quote(client, customer, haircut):
+def create_quote(client, customer, cleaning):
     def make(**overrides):
         payload = {
             "customer": str(customer.id),
             "items": [
-                {"service": str(haircut.id), "quantity": "2"},
-                {"description": "Pomada", "quantity": "1", "unit_price": "35.90"},
+                {"service": str(cleaning.id), "quantity": "2"},
+                {"description": "Filtro de ar", "quantity": "1", "unit_price": "35.90"},
             ],
             **overrides,
         }
@@ -58,7 +58,7 @@ def test_create_quote_computes_totals_and_defaults_from_service(create_quote):
     assert quote["number"] == 1
     assert quote["status"] == "draft"
     first, second = quote["items"]
-    assert (first["description"], first["unit_price"], first["total"]) == ("Corte", "50.00", "100.00")
+    assert (first["description"], first["unit_price"], first["total"]) == ("Limpeza de split", "50.00", "100.00")
     assert second["total"] == "35.90"
     assert (quote["subtotal"], quote["discount"], quote["total"]) == ("135.90", "5.90", "130.00")
 
@@ -136,7 +136,7 @@ def test_full_flow_converts_to_work_order(client, create_quote, customer):
     assert work_order["quote"] == quote["id"]
     assert work_order["status"] == "open"
     assert (work_order["subtotal"], work_order["discount"], work_order["total"]) == ("135.90", "5.90", "130.00")
-    assert [i["description"] for i in work_order["items"]] == ["Corte", "Pomada"]
+    assert [i["description"] for i in work_order["items"]] == ["Limpeza de split", "Filtro de ar"]
     assert work_order["history"][0]["note"] == "Criada a partir do orçamento #1"
 
     converted = client.get(f"{URL}{quote['id']}/").json()

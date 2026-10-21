@@ -21,9 +21,9 @@ def due(tenant_id, **overrides):
         "customer_name": "Ana Souza",
         "phone": "5511987654321",
         "consents": {},
-        "business_name": "Barbearia Alfa",
+        "business_name": "Alfa Climatização",
         "timezone": "America/Sao_Paulo",
-        "service": "Corte",
+        "service": "Limpeza de split",
         "professional": "Carlos",
         "starts_at": datetime(2026, 10, 23, 17, 0, tzinfo=UTC),  # sexta, 14:00 em São Paulo
         "confirmation_url": "http://localhost:5173/confirmar/abc",
@@ -117,7 +117,7 @@ async def test_reply_sim_confirms_through_the_core_and_answers(client, session, 
     request = await session.scalar(select(Message).where(Message.kind == MessageKind.CONFIRMATION_REQUEST))
     assert request is not None and request.meta["answered"] is True
     reply = await session.scalar(select(Message).where(Message.kind == MessageKind.CONFIRMATION_REPLY))
-    assert reply is not None and "confirmado" in (reply.text or "")
+    assert reply is not None and "confirmada" in (reply.text or "")
 
 
 async def test_reply_to_a_closed_appointment_gets_an_explanation(client, session, core, account):
@@ -125,7 +125,7 @@ async def test_reply_to_a_closed_appointment_gets_an_explanation(client, session
     core.confirmations.answer = ConfirmationClosed("já começou")
     await post(client, account, message_event(text="não"))
     reply = await session.scalar(select(Message).where(Message.kind == MessageKind.CONFIRMATION_REPLY))
-    assert reply is not None and "não pode mais ser alterado" in (reply.text or "")
+    assert reply is not None and "não pode mais ser alterada" in (reply.text or "")
 
 
 async def test_reply_while_core_is_down_keeps_the_request_open(client, session, core, account):

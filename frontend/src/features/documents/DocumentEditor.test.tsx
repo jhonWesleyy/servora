@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { termsFor } from '@/lib/terms'
 import type { Quote } from '@/lib/types'
 
 import { DocumentEditor, parseDecimal } from './DocumentEditor'
@@ -10,7 +9,7 @@ import { quoteMessage } from './QuotePages'
 
 vi.mock('@/lib/tenant', () => ({
   useTenant: () => ({ can: () => true }),
-  useCurrentTenant: () => ({ tenant: { name: 'Oficina', timezone: 'America/Sao_Paulo' }, terms: termsFor('workshop') }),
+  useCurrentTenant: () => ({ tenant: { name: 'Alfa Climatização', timezone: 'America/Sao_Paulo' } }),
 }))
 vi.mock('@/features/agenda/api', () => ({
   useServices: () => ({ data: [{ id: 's1', name: 'Troca de óleo', price: '120.00', duration_minutes: 30 }] }),
@@ -78,27 +77,30 @@ describe('DocumentEditor', () => {
 })
 
 describe('quoteMessage', () => {
-  it('summarizes the quote for WhatsApp', () => {
+  it('summarizes the quote for WhatsApp with the approval link', () => {
     const quote = {
       number: 7,
-      items: [{ service: null, description: 'Corte', quantity: '2.00', unit_price: '50.00', total: '100.00' }],
+      items: [{ service: null, description: 'Limpeza de split', quantity: '2.00', unit_price: '50.00', total: '100.00' }],
       discount: '10.00',
       total: '90.00',
       valid_until: '2026-10-30',
       notes: 'Pagamento na entrega.',
+      approval_url: 'http://localhost:5173/orcamento/tok',
     } as Quote
     // Intl puts a no-break space after R$.
-    expect(quoteMessage(quote, 'Barbearia').replace(/\u00a0/g, ' ')).toBe(
+    expect(quoteMessage(quote, 'Clima Demo').replace(/\u00a0/g, ' ')).toBe(
       [
-        'Orçamento nº 7 de Barbearia',
+        'Orçamento nº 7 de Clima Demo',
         '',
-        '• 2 x Corte: R$ 100,00',
+        '• 2 x Limpeza de split: R$ 100,00',
         '',
         'Desconto: R$ 10,00',
         'Total: R$ 90,00',
         'Válido até 30 de out.',
         '',
         'Pagamento na entrega.',
+        '',
+        'Para aprovar ou recusar, use este link: http://localhost:5173/orcamento/tok',
       ].join('\n'),
     )
   })

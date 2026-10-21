@@ -19,12 +19,12 @@ def _clear_cache(settings):
 
 @pytest.fixture
 def tenant():
-    return Tenant.objects.create(name="Barbearia Alfa", slug="alfa")
+    return Tenant.objects.create(name="Alfa Climatização", slug="alfa")
 
 
 @pytest.fixture
 def other_tenant():
-    return Tenant.objects.create(name="Barbearia Beta", slug="beta")
+    return Tenant.objects.create(name="Beta Assistência Técnica", slug="beta")
 
 
 @pytest.fixture

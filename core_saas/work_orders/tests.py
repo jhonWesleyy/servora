@@ -19,7 +19,7 @@ def customer(tenant):
 
 
 @pytest.fixture
-def barber(tenant):
+def technician(tenant):
     return Professional.objects.create(tenant=tenant, name="Carlos")
 
 
@@ -34,10 +34,10 @@ def client(staff, tenant, api_for):
 
 
 @pytest.fixture
-def work_order(client, customer, barber):
+def work_order(client, customer, technician):
     payload = {
         "customer": str(customer.id),
-        "assigned_to": str(barber.id),
+        "assigned_to": str(technician.id),
         "items": [{"description": "Pintura", "quantity": "1.5", "unit_price": "100"}],
     }
     response = client.post(URL, payload, format="json")
@@ -49,10 +49,10 @@ def action(client, work_order, name, **data):
     return client.post(f"{URL}{work_order['id']}/{name}/", data, format="json")
 
 
-def test_create_directly(work_order, barber, staff):
+def test_create_directly(work_order, technician, staff):
     assert work_order["number"] == 1
     assert work_order["quote"] is None
-    assert work_order["assigned_to"] == str(barber.id)
+    assert work_order["assigned_to"] == str(technician.id)
     assert work_order["total"] == "150.00"
     assert work_order["history"] == [
         {

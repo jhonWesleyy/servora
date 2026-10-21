@@ -1,35 +1,41 @@
 # AtendePro
 
-SaaS multiempresa (multi-tenant) para negócios de serviço: começa por barbearias e foi
-pensado para servir também a clínicas, salões, estúdios de estética, oficinas e escolas.
-Reúne agenda, clientes, orçamentos, ordens de serviço e a equipe de cada empresa num
-painel único, com a base pronta para atendimento por WhatsApp, Instagram e IA.
+Sistema para pequenas empresas de serviços técnicos (climatização e refrigeração,
+assistência técnica, controle de pragas, manutenção predial e residencial, elétrica e
+hidráulica): do pedido do cliente ao serviço feito. Reúne a agenda dos técnicos, os
+clientes, os orçamentos que o cliente aprova pelo celular e as ordens de serviço num painel
+único, multiempresa, pensado para quem tem de 1 a 10 técnicos e hoje se organiza pelo
+WhatsApp e por planilhas.
 
 Desenvolvido por [@jhonWesleyy](https://github.com/jhonWesleyy).
 
 ## Funcionalidades
 
-- **Agenda** do dia (grade por profissional) e da semana, com horários livres calculados
-  pelo servidor, remarcação, confirmação, falta, cancelamento com "Desfazer", sugestão do
-  próximo horário livre e atalhos de teclado.
-- **Confirmações automáticas**: um dia antes, o cliente recebe o pedido de confirmação com um
-  link para confirmar ou cancelar; a resposta "SIM"/"NÃO" pela conversa também vale. A
-  recepção acompanha tudo na tela "Confirmações" e cobra quem não respondeu pelo WhatsApp.
-- **Conversas (chat interno)**: a recepção lê e responde, no painel, as mensagens dos
-  clientes de todos os canais, com contador de não lidas, ligação com a ficha do cliente e
-  situação de entrega de cada resposta.
-- **Clientes**: busca, cadastro, histórico de horários, orçamentos e OS de cada cliente e
-  registro de consentimento de comunicação por canal (LGPD).
-- **Orçamentos** com itens, desconto, validade e envio do resumo pelo WhatsApp; um
-  orçamento aprovado vira **ordem de serviço** com responsável, previsão e andamento.
-- **Configurações**: serviços, profissionais com expediente semanal, folgas e bloqueios,
-  dados da empresa (fuso horário e cor de destaque) e **equipe** com convites por e-mail
-  (ou link pelo WhatsApp).
+- **Orçamento aprovado pelo cliente**: o escritório monta o orçamento (itens, desconto,
+  validade) e manda pelo próprio WhatsApp um link; o cliente confere e aprova ou recusa pelo
+  celular, sem login. Aprovado, a **ordem de serviço** é aberta na hora.
+- **Agenda dos técnicos** do dia (grade por técnico) e da semana, com horários livres
+  calculados pelo servidor a partir do expediente de cada um, remarcação, cancelamento com
+  "Desfazer", sugestão do próximo horário livre e atalhos de teclado.
+- **Confirmação da visita**: um dia antes, o cliente recebe o lembrete com um link para
+  confirmar ou cancelar (a resposta "SIM"/"NÃO" pela conversa também vale), e o técnico não
+  perde a viagem. O escritório acompanha tudo na tela "Confirmações".
+- **Ordens de serviço** com técnico responsável, previsão, andamento e histórico.
+- **Conversas (chat interno)**: o escritório lê e responde, no painel, as mensagens dos
+  clientes, com contador de não lidas e ligação com a ficha do cliente.
+- **Clientes**: busca, cadastro (residencial ou empresa), origem do contato (telefone,
+  WhatsApp, Google, indicação), histórico de visitas, orçamentos e OS, e consentimento de
+  comunicação por canal (LGPD).
+- **Configurações**: serviços com duração e preço, técnicos com expediente semanal, folgas e
+  bloqueios, dados da empresa (ramo, fuso horário e cor de destaque) e **equipe** com
+  convites por e-mail (ou link pelo WhatsApp).
 - **Conta**: confirmação de e-mail e "Esqueci minha senha" por link enviado ao endereço da conta.
 - **Multiempresa de verdade**: cada registro pertence a uma empresa, e toda consulta é
   filtrada por ela; uma pessoa pode trabalhar em mais de uma empresa com papéis diferentes.
-- **Multissegmento**: o vocabulário das telas muda conforme o segmento ("Barbeiro" ou
-  "Profissional", "Horário" ou "Agendamento").
+- **Custo baixo por desenho**: no plano básico as mensagens saem do WhatsApp da própria
+  empresa, por links com o texto pronto, e o cliente responde pelos links públicos; nada de
+  cobrança por mensagem nem biblioteca não oficial que arrisque o número da empresa
+  ([ADR 0008](docs/adr/0008-foco-em-servicos-tecnicos.md)).
 
 ## Arquitetura
 
@@ -64,15 +70,20 @@ Detalhes em [`docs/architecture.md`](docs/architecture.md) e nas decisões regis
 - **Isolamento entre empresas**: a empresa vem do cabeçalho `X-Tenant-ID`, mas só é aceita
   se o usuário tiver vínculo ativo nela; chaves estrangeiras graváveis só aceitam registros
   da mesma empresa. Há testes que provam que o acesso cruzado falha.
-- **Agenda à prova de corrida**: `check_slot` decide se um horário cabe, e uma restrição de
-  exclusão no PostgreSQL impede dois horários sobrepostos mesmo em requisições simultâneas.
+- **Agenda à prova de corrida**: `check_slot` decide se uma visita cabe no expediente do
+  técnico, e uma restrição de exclusão no PostgreSQL impede duas visitas sobrepostas do mesmo
+  técnico mesmo em requisições simultâneas.
 - **Sessão segura no navegador**: o access token fica só em memória; o refresh token vive
   num cookie httpOnly, é trocado a cada uso e invalidado ao sair.
 - **Auditoria** dos eventos críticos (login, mudanças de acesso, consentimentos, situações
-  de horários, orçamentos e OS).
+  das visitas, orçamentos e OS, inclusive o que o cliente respondeu pelos links).
 - **Automação com fila de saída**: mensagens são gravadas na mesma transação e entregues por
   um worker com novas tentativas; a automação nunca altera a agenda sozinha, pede ao Core
   ([ADR 0005](docs/adr/0005-confirmacoes-automaticas-redis.md)).
+- **Links públicos assinados, sem tabela**: confirmar a visita e aprovar o orçamento usam
+  tokens assinados; o do orçamento deixa de valer quando ele é revisado e reenviado, e a
+  página mostra só o que o cliente precisa para decidir
+  ([ADR 0008](docs/adr/0008-foco-em-servicos-tecnicos.md)).
 - **Convites por link de uso único** (o banco guarda só o hash do token), com as regras de
   quem pode dar ou tirar acesso de quem ([ADR 0004](docs/adr/0004-convites-por-link.md)).
 - **E-mails com fila no banco**: gravados na transação da ação, enviados logo após o commit e
@@ -110,12 +121,14 @@ uv run uvicorn app.main:app --reload --port 8001
 uv run arq app.worker.WorkerSettings   # worker: pedidos de confirmação e entrega de mensagens
 ```
 
-Logins de demonstração (senha `demo-atendepro`):
+O `seed_demo` cria a "Clima Demo Climatização", com técnicos, serviços, visitas de hoje e
+amanhã, uma OS e um orçamento esperando o cliente (o link de aprovação aparece na saída do
+comando). Logins de demonstração (senha `demo-atendepro`):
 
 | E-mail | Papel |
 |---|---|
 | `demo@atendepro.local` | Proprietário |
-| `equipe@atendepro.local` | Equipe (recepção) |
+| `equipe@atendepro.local` | Equipe (escritório) |
 
 ## Testes e qualidade
 
@@ -136,14 +149,14 @@ core_saas/
   conversations/  chat interno (repassa ao serviço de Mensagens)
   permissions/    papéis e códigos de permissão
   crm/            clientes, etiquetas, consentimentos
-  scheduling/     serviços, profissionais, expediente, bloqueios, horários, disponibilidade
-  quotes/         orçamentos
+  scheduling/     serviços, técnicos, expediente, bloqueios, visitas, disponibilidade
+  quotes/         orçamentos e o link de aprovação do cliente
   work_orders/    ordens de serviço
   audit/          registro de auditoria
   integrations/   API interna para os outros serviços
 messaging_ai/app/ canais, conversas, webhooks e cliente da API do Core
 frontend/src/
-  lib/            cliente HTTP, sessão, empresa atual, datas, vocabulário
+  lib/            cliente HTTP, sessão, empresa atual, datas, telefones
   components/ui/  componentes visuais reutilizáveis
   features/       uma pasta por área (agenda, customers, documents, settings...)
 docs/             arquitetura e ADRs
@@ -152,8 +165,11 @@ docs/             arquitetura e ADRs
 ## Roteiro
 
 1. **Fase 1** (concluída): Core, esqueleto do Messaging, contratos internos e o painel web.
-2. **Fase 2** (em andamento): Redis, worker, confirmações automáticas, chat interno e envio de
-   e-mail já prontos; falta levar o processamento dos webhooks para o worker.
-3. **Fase 3**: integração real com WhatsApp e Instagram, políticas de IA por empresa e
-   transferência para atendimento humano.
-4. **Fase 4**: cobrança recorrente e observabilidade avançada.
+2. **Fase 2** (concluída): Redis, worker, confirmações automáticas, chat interno e envio de e-mail.
+3. **Fase 3** (em andamento): a operação de serviços técnicos. Aprovação do orçamento pelo
+   cliente (pronta), endereço do atendimento, tela do técnico no celular com as visitas do dia,
+   fechamento da OS com fotos e assinatura do cliente, PDF de orçamento e OS, e manutenção
+   recorrente com lembrete (por exemplo, o plano de manutenção de ar-condicionado).
+4. **Fase 4**: planos e cobrança das empresas (com plano grátis para um técnico sozinho).
+5. **Fase 5**: WhatsApp oficial num plano superior (custo repassado), IA opcional com limite
+   por plano, processamento dos webhooks no worker e observabilidade.

@@ -16,9 +16,9 @@ import { capitalize } from '@/lib/utils'
 import { useAllProfessionals, useCreateTimeOff, useDeleteTimeOff, useUpcomingTimeOff } from './api'
 import { ListSkeleton } from './SettingsList'
 
-/** Folgas e bloqueios futuros, por profissional. */
+/** Folgas e bloqueios futuros, por técnico. */
 export function TimeOffPage() {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const timeZone = tenant.timezone
   const today = todayIn(timeZone)
   const professionals = useAllProfessionals()
@@ -66,7 +66,7 @@ export function TimeOffPage() {
             Folgas e bloqueios
           </h2>
           <p className="text-sm text-graphite">
-            Períodos em que um {terms.professional.toLowerCase()} não atende: férias, consultas, compromissos.
+            Períodos em que um técnico não atende: férias, cursos, consultas médicas.
           </p>
         </div>
         <Button onClick={() => setCreating(true)} disabled={!professionals.data?.length}>
@@ -111,7 +111,7 @@ export function TimeOffPage() {
 }
 
 function NewTimeOffDialog({ onClose }: { onClose: () => void }) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const timeZone = tenant.timezone
   const today = todayIn(timeZone)
   const professionals = (useAllProfessionals().data ?? []).filter((p) => p.is_active)
@@ -152,7 +152,7 @@ function NewTimeOffDialog({ onClose }: { onClose: () => void }) {
           void submit()
         }}
       >
-        <Field label={terms.professional}>
+        <Field label="Técnico">
           <Select value={professional} onChange={(event) => setProfessional(event.target.value)}>
             {professionals.map((p) => (
               <option key={p.id} value={p.id}>

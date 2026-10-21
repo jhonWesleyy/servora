@@ -13,8 +13,8 @@ MAX_SETTINGS_BYTES = 10_000
 class TenantSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tenant
-        fields = ["id", "name", "slug", "niche", "timezone", "settings", "created_at"]
-        read_only_fields = ["id", "slug", "niche", "created_at"]
+        fields = ["id", "name", "slug", "segment", "timezone", "settings", "created_at"]
+        read_only_fields = ["id", "slug", "created_at"]
 
     def validate_settings(self, value):
         if not isinstance(value, dict):

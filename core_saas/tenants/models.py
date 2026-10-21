@@ -6,15 +6,17 @@ from django.db import models
 from common.models import BaseModel
 
 
-class Niche(models.TextChoices):
-    BARBERSHOP = "barbershop", "Barbearia"
-    CLINIC = "clinic", "Clínica"
-    SALON = "salon", "Salão"
-    AESTHETICS = "aesthetics", "Estética"
-    WORKSHOP = "workshop", "Oficina"
-    CONSULTING = "consulting", "Consultoria"
-    SCHOOL = "school", "Escola"
-    OTHER = "other", "Outro"
+class Segment(models.TextChoices):
+    """Ramo de serviço técnico da empresa (ADR 0008). Não muda os textos das telas: serve para
+    relatórios, catálogo inicial de serviços e regras próprias de um ramo."""
+
+    HVAC = "hvac", "Climatização e refrigeração"
+    APPLIANCE_REPAIR = "appliance_repair", "Assistência técnica"
+    PEST_CONTROL = "pest_control", "Controle de pragas"
+    MAINTENANCE = "maintenance", "Manutenção predial e residencial"
+    ELECTRICAL = "electrical", "Elétrica"
+    PLUMBING = "plumbing", "Hidráulica"
+    OTHER = "other", "Outros serviços técnicos"
 
 
 def validate_timezone(value):
@@ -29,7 +31,7 @@ class Tenant(BaseModel):
 
     name = models.CharField(max_length=150)
     slug = models.SlugField(max_length=80, unique=True)
-    niche = models.CharField(max_length=20, choices=Niche.choices, default=Niche.BARBERSHOP)
+    segment = models.CharField(max_length=20, choices=Segment.choices, default=Segment.OTHER)
     # Expediente e disponibilidade são interpretados neste fuso.
     timezone = models.CharField(max_length=64, default="America/Sao_Paulo", validators=[validate_timezone])
     is_active = models.BooleanField(default=True)

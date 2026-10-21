@@ -8,7 +8,7 @@ import { ErrorMessage, Spinner } from '@/components/ui/feedback'
 import { Input, Select } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { describeError } from '@/lib/api'
-import { useCurrentTenant, useTenant } from '@/lib/tenant'
+import { useTenant } from '@/lib/tenant'
 import type { Professional, Service } from '@/lib/types'
 import { cn, formatMoney } from '@/lib/utils'
 
@@ -23,10 +23,9 @@ import {
 import type { WeekInterval } from './api'
 import { WEEKDAYS, describeDay, validateWeek, weekFromApi, weekToApi, type Week } from './week'
 
-/** Profissional: dados, serviços que realiza, login vinculado e expediente da semana. */
+/** Técnico: dados, serviços que realiza, login vinculado e expediente da semana. */
 export function ProfessionalPage() {
   const { professionalId = '' } = useParams()
-  const { terms } = useCurrentTenant()
   const professionals = useAllProfessionals()
   const services = useAllServices()
   const week = useProfessionalWeek(professionalId)
@@ -36,7 +35,7 @@ export function ProfessionalPage() {
     <div className="grid gap-8">
       <Link to=".." relative="path" className="inline-flex items-center gap-1 text-sm text-graphite hover:text-ink">
         <ChevronLeft className="size-4" aria-hidden />
-        {terms.professionals}
+        Técnicos
       </Link>
       {professionals.isPending || services.isPending ? (
         <Spinner />
@@ -59,7 +58,6 @@ export function ProfessionalPage() {
 }
 
 function ProfileSection({ professional, services }: { professional: Professional; services: Service[] }) {
-  const { terms } = useCurrentTenant()
   const toast = useToast()
   const save = useSaveProfessional()
   const [name, setName] = useState(professional.name)
@@ -112,7 +110,7 @@ function ProfileSection({ professional, services }: { professional: Professional
         {members.data && (
           <Field
             label="Acesso ao sistema"
-            hint="O login de quem é este profissional. Convide a pessoa na aba Equipe para ela aparecer aqui."
+            hint="O login deste técnico. Convide a pessoa na aba Equipe para ela aparecer aqui."
             className="sm:max-w-sm"
           >
             <Select value={membershipId} onChange={(event) => setMembershipId(event.target.value)}>
@@ -164,7 +162,7 @@ function ProfileSection({ professional, services }: { professional: Professional
               void submit(
                 { is_active: !professional.is_active },
                 professional.is_active
-                  ? `${professional.name} desativado. Não aparece mais na agenda nem para novos ${terms.appointments.toLowerCase()}.`
+                  ? `${professional.name} desativado. Não aparece mais na agenda nem para novas visitas.`
                   : `${professional.name} reativado.`,
               )
             }

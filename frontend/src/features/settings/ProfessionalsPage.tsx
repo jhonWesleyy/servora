@@ -9,14 +9,12 @@ import { EmptyState, ErrorMessage } from '@/components/ui/feedback'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { describeError } from '@/lib/api'
-import { useCurrentTenant } from '@/lib/tenant'
 
 import { useAllProfessionals, useAllServices, useSaveProfessional } from './api'
 import { ListSkeleton, SettingsList, SettingsListItem } from './SettingsList'
 
 /** Lista de profissionais (os inativos ficam escondidos atrás de um link). */
 export function ProfessionalsPage() {
-  const { terms } = useCurrentTenant()
   const navigate = useNavigate()
   const professionals = useAllProfessionals()
   const services = useAllServices()
@@ -27,20 +25,19 @@ export function ProfessionalsPage() {
   const all = professionals.data ?? []
   const visible = all.filter((p) => showInactive || p.is_active)
   const inactiveCount = all.length - all.filter((p) => p.is_active).length
-  const singular = terms.professional.toLowerCase()
 
   return (
     <section aria-labelledby="professionals-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="professionals-title" className="text-lg font-semibold">
-            {terms.professionals}
+            Técnicos
           </h2>
-          <p className="text-sm text-graphite">Quem atende, os serviços que faz e o expediente da semana.</p>
+          <p className="text-sm text-graphite">Quem vai a campo, os serviços que faz e o expediente da semana.</p>
         </div>
         <Button onClick={() => setCreating(true)}>
           <Plus aria-hidden />
-          Novo {singular}
+          Novo técnico
         </Button>
       </div>
 
@@ -51,7 +48,7 @@ export function ProfessionalsPage() {
           <ErrorMessage>Não foi possível carregar a lista. Recarregue a página.</ErrorMessage>
         ) : visible.length === 0 ? (
           <EmptyState>
-            Nenhum {singular} cadastrado ainda.
+            Nenhum técnico cadastrado ainda.
           </EmptyState>
         ) : (
           <SettingsList>
@@ -84,7 +81,6 @@ export function ProfessionalsPage() {
 
 /** Só o nome; serviços e expediente são definidos na tela seguinte. */
 function NewProfessionalDialog({ onClose }: { onClose: () => void }) {
-  const { terms } = useCurrentTenant()
   const navigate = useNavigate()
   const toast = useToast()
   const save = useSaveProfessional()
@@ -104,7 +100,7 @@ function NewProfessionalDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title={`Novo ${terms.professional.toLowerCase()}`}>
+    <Dialog open onOpenChange={(open) => !open && onClose()} title="Novo técnico">
       <form
         noValidate
         className="grid gap-4"

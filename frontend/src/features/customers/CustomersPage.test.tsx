@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { termsFor } from '@/lib/terms'
 import type { Customer } from '@/lib/types'
 
 import { useCustomers } from './api'
@@ -11,7 +10,7 @@ import { CustomersPage } from './CustomersPage'
 
 vi.mock('@/lib/tenant', () => ({
   useTenant: () => ({ can: () => true }),
-  useCurrentTenant: () => ({ tenant: { timezone: 'America/Sao_Paulo' }, terms: termsFor('barbershop') }),
+  useCurrentTenant: () => ({ tenant: { timezone: 'America/Sao_Paulo' } }),
 }))
 vi.mock('@/components/ui/toast', () => ({ useToast: () => vi.fn() }))
 vi.mock('./api', () => ({ useCustomers: vi.fn(), useSaveCustomer: () => ({ mutateAsync: vi.fn(), isPending: false }) }))

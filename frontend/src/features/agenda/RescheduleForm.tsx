@@ -20,7 +20,7 @@ interface Props {
 
 /** Mesmo serviço e cliente; escolhe novo dia, profissional e horário livre. */
 export function RescheduleForm({ appointment, onBack, onDone }: Props) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const timeZone = tenant.timezone
   const professionals = useProfessionals()
   const reschedule = useRescheduleAppointment()
@@ -61,7 +61,7 @@ export function RescheduleForm({ appointment, onBack, onDone }: Props) {
         Hoje marcado para {formatTime(appointment.starts_at, timeZone)} com {appointment.professional_name}.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={terms.professional}>
+        <Field label="Técnico">
           <Select
             value={professionalId}
             onChange={(event) => {

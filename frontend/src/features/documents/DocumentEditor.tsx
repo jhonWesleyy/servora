@@ -10,7 +10,6 @@ import { useSaveCustomer } from '@/features/customers/api'
 import { CustomerSearch } from '@/features/customers/CustomerSearch'
 import { ApiError } from '@/lib/api'
 import { formatPhone } from '@/lib/phone'
-import { useCurrentTenant } from '@/lib/tenant'
 import type { Customer, CustomerStatus, LineItem } from '@/lib/types'
 import { cn, formatMoney } from '@/lib/utils'
 
@@ -77,7 +76,6 @@ export function DocumentEditor({
   onSubmit,
   onCancel,
 }: Props) {
-  const { terms } = useCurrentTenant()
   const services = useServices()
   const createCustomer = useSaveCustomer()
   const [customer, setCustomer] = useState<ChosenCustomer | null>(initial.customer)
@@ -104,7 +102,7 @@ export function DocumentEditor({
   const discountValue = discount.trim() ? parseDecimal(discount) : 0
   const customerError =
     !customer && !newCustomer
-      ? `Escolha o ${terms.customer.toLowerCase()}.`
+      ? 'Escolha o cliente.'
       : newCustomer && newCustomer.full_name.trim().length < 2
         ? 'Informe o nome.'
         : undefined
@@ -164,7 +162,7 @@ export function DocumentEditor({
     >
       <div className="grid gap-4 rounded-lg border border-rule bg-surface p-4">
         <fieldset className="grid gap-2">
-          <legend className="mb-1.5 text-sm font-medium">{terms.customer}</legend>
+          <legend className="mb-1.5 text-sm font-medium">Cliente</legend>
           {customer ? (
             <div className="flex items-center justify-between gap-3 rounded-md border border-rule bg-paper px-3 py-2">
               <span>
@@ -196,7 +194,7 @@ export function DocumentEditor({
                 />
               </Field>
               <Button variant="link" className="justify-self-start sm:col-span-2" onClick={() => setNewCustomer(null)}>
-                Buscar um {terms.customer.toLowerCase()} cadastrado
+                Buscar um cliente cadastrado
               </Button>
             </div>
           ) : (
@@ -204,7 +202,7 @@ export function DocumentEditor({
               onSelect={(chosen) => setCustomer({ id: chosen.id, name: chosen.full_name, phone: chosen.phone })}
               onCreateNew={(name) => setNewCustomer({ full_name: name, phone: '' })}
               invalid={showErrors && !!customerError}
-              label={terms.customer}
+              label="Cliente"
             />
           )}
         </fieldset>

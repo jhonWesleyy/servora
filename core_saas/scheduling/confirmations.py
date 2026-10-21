@@ -1,4 +1,4 @@
-"""Confirmação de horários pelo cliente.
+"""Confirmação de visitas pelo cliente.
 
 O cliente confirma ou cancela pelo link público (`/confirmar/<token>` no painel)
 ou respondendo à mensagem de confirmação (o serviço de Mensagens repassa a
@@ -68,7 +68,7 @@ def respond(appointment, response, *, via, request=None):
     """
     appointment = Appointment.objects.select_for_update().select_related("tenant").get(pk=appointment.pk)
     if not can_respond(appointment):
-        raise ValidationError("Este horário não pode mais ser confirmado ou cancelado por aqui.")
+        raise ValidationError("Esta visita não pode mais ser confirmada ou cancelada por aqui.")
     if response == Response.CONFIRM and appointment.status == AppointmentStatus.CONFIRMED:
         return appointment
 
@@ -76,7 +76,7 @@ def respond(appointment, response, *, via, request=None):
     if response == Response.CONFIRM:
         appointment.transition_to(AppointmentStatus.CONFIRMED)
     elif response == Response.CANCEL:
-        appointment.transition_to(AppointmentStatus.CANCELLED, reason="Cancelado pelo cliente.")
+        appointment.transition_to(AppointmentStatus.CANCELLED, reason="Cancelada pelo cliente.")
     else:
         raise ValidationError({"response": "Use confirm ou cancel."})
     appointment.save()

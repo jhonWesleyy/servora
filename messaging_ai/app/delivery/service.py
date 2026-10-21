@@ -39,7 +39,7 @@ def queue_message(*, conversation: Conversation, text: str, kind: str, meta: dic
     """Uma mensagem de saída pronta para o worker entregar (adicione-a à sessão)."""
     message_id = uuid.uuid4()
     now = datetime.now(UTC)
-    # A conversa sobe na lista do painel também quando quem fala é o estabelecimento.
+    # A conversa sobe na lista do painel também quando quem fala é a empresa.
     conversation.last_message_at = now
     return Message(
         id=message_id,

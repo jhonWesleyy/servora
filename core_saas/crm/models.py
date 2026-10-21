@@ -43,7 +43,10 @@ class CustomerStatus(models.TextChoices):
 class CustomerSource(models.TextChoices):
     MANUAL = "manual", "Cadastro manual"
     WALK_IN = "walk_in", "Balcão"
+    PHONE = "phone", "Telefone"
     WHATSAPP = "whatsapp", "WhatsApp"
+    # Busca no Google ou perfil da empresa no Google: de onde vem boa parte dos chamados técnicos.
+    GOOGLE = "google", "Google"
     INSTAGRAM = "instagram", "Instagram"
     REFERRAL = "referral", "Indicação"
     OTHER = "other", "Outro"

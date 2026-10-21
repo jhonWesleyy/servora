@@ -15,7 +15,7 @@ from common.dates import start_of_day
 from scheduling.models import RELEASED_STATUSES, Appointment, TimeOff
 
 SLOT_STEP = timedelta(minutes=15)
-SLOT_TAKEN = "Horário já ocupado para este profissional."
+SLOT_TAKEN = "Este técnico já tem uma visita neste horário."
 
 
 def working_windows(professional, day, tz):
@@ -33,20 +33,20 @@ def _overlapping(queryset, starts_at, ends_at):
 def check_slot(*, tenant, professional, service, starts_at, exclude=None):
     """Valida se `service` pode ser agendado com `professional` em `starts_at`. Devolve `ends_at`."""
     if not professional.is_active:
-        raise ValidationError({"professional": "Profissional inativo."})
+        raise ValidationError({"professional": "Técnico inativo."})
     if not service.is_active:
         raise ValidationError({"service": "Serviço inativo."})
     if not professional.services.filter(pk=service.pk).exists():
-        raise ValidationError({"service": "Este profissional não realiza este serviço."})
+        raise ValidationError({"service": "Este técnico não realiza este serviço."})
 
     ends_at = starts_at + timedelta(minutes=service.duration_minutes)
     local_day = starts_at.astimezone(tenant.tzinfo).date()
     windows = working_windows(professional, local_day, tenant.tzinfo)
     if not any(start <= starts_at and ends_at <= end for start, end in windows):
-        raise ValidationError({"starts_at": "Fora do horário de atendimento do profissional."})
+        raise ValidationError({"starts_at": "Fora do expediente do técnico."})
 
     if _overlapping(TimeOff.objects.filter(professional=professional), starts_at, ends_at).exists():
-        raise ValidationError({"starts_at": "Profissional indisponível neste horário."})
+        raise ValidationError({"starts_at": "Técnico indisponível neste horário."})
 
     appointments = Appointment.objects.filter(professional=professional).exclude(status__in=RELEASED_STATUSES)
     if exclude is not None:

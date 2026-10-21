@@ -69,7 +69,9 @@ async def test_duplicate_event_is_ingested_once(client, session, account):
 
 async def test_next_messages_reuse_conversation_and_customer(client, session, account, core):
     await post(client, account, message_event())
-    await post(client, account, message_event(event_id="evt-2", message_id="wamid-2", text="Tem horário?"))
+    await post(
+        client, account, message_event(event_id="evt-2", message_id="wamid-2", text="Fazem instalação de split?")
+    )
     assert await count(session, Conversation) == 1
     assert await count(session, Message) == 2
     assert len(core.calls) == 1

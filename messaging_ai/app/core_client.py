@@ -43,12 +43,12 @@ class CoreClient:
 
 
 class ConfirmationClosed(Exception):
-    """O horário não aceita mais resposta (já começou, foi cancelado ou concluído)."""
+    """A visita não aceita mais resposta (já começou, foi cancelada ou concluída)."""
 
 
 @dataclass(frozen=True)
 class DueConfirmation:
-    """Um horário que precisa do pedido de confirmação, como o Core o descreve."""
+    """Uma visita que precisa do pedido de confirmação, como o Core a descreve."""
 
     tenant_id: uuid.UUID
     appointment_id: uuid.UUID
@@ -71,7 +71,7 @@ class CoreConfirmations:
         self._http = http
 
     async def claim_due(self) -> list[DueConfirmation]:
-        """Horários que precisam do pedido agora. O Core já os marca como pedidos."""
+        """Visitas que precisam do pedido agora. O Core já as marca como pedidas."""
         try:
             response = await self._http.post("/internal/v1/confirmations/due/")
             response.raise_for_status()
@@ -96,7 +96,7 @@ class CoreConfirmations:
             raise CoreError(f"claim_due failed: {exc}") from exc
 
     async def respond(self, *, tenant_id: uuid.UUID, appointment_id: str, response: str, channel: str) -> str:
-        """Repassa a resposta do cliente (`confirm`/`cancel`); devolve a nova situação do horário."""
+        """Repassa a resposta do cliente (`confirm`/`cancel`); devolve a nova situação da visita."""
         body = {
             "tenant_id": str(tenant_id),
             "appointment_id": appointment_id,

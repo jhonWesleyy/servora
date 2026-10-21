@@ -24,7 +24,7 @@ const mutation = (mutateAsync = vi.fn()) => ({ mutateAsync, isPending: false })
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { me: { email: 'admin@x.com' } } }) }))
 vi.mock('@/lib/tenant', () => ({
   useTenant: () => ({ can: () => true }),
-  useCurrentTenant: () => ({ membership: { role: 'admin' }, tenant: { name: 'Barbearia', timezone: 'America/Sao_Paulo' } }),
+  useCurrentTenant: () => ({ membership: { role: 'admin' }, tenant: { name: 'Clima Demo', timezone: 'America/Sao_Paulo' } }),
 }))
 vi.mock('@/components/ui/toast', () => ({ useToast: () => vi.fn() }))
 vi.mock('./api', () => ({

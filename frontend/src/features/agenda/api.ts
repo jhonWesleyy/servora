@@ -58,7 +58,7 @@ export function useAppointments(day: string) {
     queryFn: async () =>
       (await api<Page<Appointment>>('/scheduling/appointments/', { query: { date_from: day, date_to: day, ...ALL } }))
         .results,
-    refetchInterval: 60_000, // a recepção deixa esta tela aberta o dia todo
+    refetchInterval: 60_000, // o escritório deixa esta tela aberta o dia todo
   })
 }
 

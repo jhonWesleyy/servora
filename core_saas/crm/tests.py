@@ -102,7 +102,7 @@ def test_list_shows_last_visit_and_next_appointment(client, tenant):
     ana = Customer.objects.create(tenant=tenant, full_name="Ana")
     Customer.objects.create(tenant=tenant, full_name="Bia")
     pro = Professional.objects.create(tenant=tenant, name="Carlos")
-    service = Service.objects.create(tenant=tenant, name="Corte", duration_minutes=30, price=50)
+    service = Service.objects.create(tenant=tenant, name="Limpeza de split", duration_minutes=30, price=50)
     now = timezone.now().replace(microsecond=0)
 
     def book(days, status):

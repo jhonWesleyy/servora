@@ -2,7 +2,7 @@
 
 ## Status
 
-Aceito.
+Aceito. O público mudou: a [ADR 0008](0008-foco-em-servicos-tecnicos.md) troca as barbearias e o multinicho por pequenas empresas de serviços técnicos; a arquitetura continua a mesma.
 
 ## Contexto
 

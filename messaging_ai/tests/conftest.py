@@ -106,7 +106,7 @@ def make_account():
         account = ChannelAccount(
             tenant_id=tenant_id or uuid.uuid4(),
             channel=channel,
-            name="Recepção",
+            name="Escritório",
             webhook_key=uuid.uuid4().hex,
             webhook_secret=SECRET,
             is_active=is_active,

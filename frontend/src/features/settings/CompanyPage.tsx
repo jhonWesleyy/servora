@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/toast'
 import { describeError } from '@/lib/api'
 import { applyBrand, readableTextOn } from '@/lib/brand'
 import { useCurrentTenant } from '@/lib/tenant'
+import type { Segment } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 import { useSaveTenant } from './api'
@@ -28,15 +29,14 @@ const TIMEZONES = [
 const SWATCHES = ['#2E5C8A', '#1E7A6A', '#6B4FA0', '#B04A5A', '#A8650A', '#3D5A3A', '#1B2430']
 const HEX = /^#[0-9a-f]{6}$/i
 
-const NICHE_LABELS: Record<string, string> = {
-  barbershop: 'Barbearia',
-  clinic: 'Clínica',
-  salon: 'Salão',
-  aesthetics: 'Estética',
-  workshop: 'Oficina',
-  consulting: 'Consultoria',
-  school: 'Escola',
-  other: 'Outro',
+const SEGMENT_LABELS: Record<Segment, string> = {
+  hvac: 'Climatização e refrigeração',
+  appliance_repair: 'Assistência técnica',
+  pest_control: 'Controle de pragas',
+  maintenance: 'Manutenção predial e residencial',
+  electrical: 'Elétrica',
+  plumbing: 'Hidráulica',
+  other: 'Outros serviços técnicos',
 }
 
 /** Dados da empresa: nome, fuso horário da agenda e cor de destaque (com prévia ao vivo). */
@@ -47,6 +47,7 @@ export function CompanyPage() {
   const savedAccent = typeof tenant.settings.accent_color === 'string' ? tenant.settings.accent_color : '#2E5C8A'
 
   const [name, setName] = useState(tenant.name)
+  const [segment, setSegment] = useState<Segment>(tenant.segment)
   const [timezone, setTimezone] = useState(tenant.timezone)
   const [accent, setAccent] = useState(savedAccent)
   const [error, setError] = useState<string | null>(null)
@@ -66,7 +67,7 @@ export function CompanyPage() {
     if (!HEX.test(accent)) return setError('Escolha uma cor válida.')
     try {
       // `settings` é substituído inteiro: preserva as chaves que esta tela não edita.
-      await save.mutateAsync({ name: name.trim(), timezone, settings: { ...tenant.settings, accent_color: accent } })
+      await save.mutateAsync({ name: name.trim(), segment, timezone, settings: { ...tenant.settings, accent_color: accent } })
       toast({ message: 'Dados da empresa salvos.' })
     } catch (exception) {
       setError(describeError(exception))
@@ -96,8 +97,14 @@ export function CompanyPage() {
           <Field label="Nome">
             <Input value={name} onChange={(event) => setName(event.target.value)} />
           </Field>
-          <Field label="Segmento" hint="Define os termos usados nas telas. Para mudar, fale com o suporte.">
-            <Input value={NICHE_LABELS[tenant.niche] ?? tenant.niche} disabled />
+          <Field label="Ramo de atuação" hint="O principal tipo de serviço da empresa.">
+            <Select value={segment} onChange={(event) => setSegment(event.target.value as Segment)}>
+              {Object.entries(SEGMENT_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
           </Field>
         </div>
 

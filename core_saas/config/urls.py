@@ -15,6 +15,8 @@ from identity.auth import (
     RefreshView,
     ResetPasswordView,
 )
+from quotes.approvals import Decision as QuoteDecision
+from quotes.public import PublicQuoteDecisionView, PublicQuoteView
 from scheduling.confirmations import Response as ConfirmationResponse
 from scheduling.public import PublicConfirmationView, PublicRespondView
 from tenants.api import CurrentTenantView
@@ -32,7 +34,7 @@ api_v1 = [
     path("auth/email/confirm/<str:token>/", ConfirmEmailView.as_view(), name="auth-email-confirm"),
     path("auth/password/forgot/", ForgotPasswordView.as_view(), name="auth-password-forgot"),
     path("auth/password/reset/<str:token>/", ResetPasswordView.as_view(), name="auth-password-reset"),
-    # Cliente final, sem login: confirmar ou cancelar pelo link recebido.
+    # Cliente final, sem login: confirmar ou cancelar a visita, aprovar ou recusar o orçamento.
     path("public/appointments/<str:token>/", PublicConfirmationView.as_view(), name="public-appointment"),
     path(
         "public/appointments/<str:token>/confirm/",
@@ -43,6 +45,17 @@ api_v1 = [
         "public/appointments/<str:token>/cancel/",
         PublicRespondView.as_view(response_kind=ConfirmationResponse.CANCEL),
         name="public-appointment-cancel",
+    ),
+    path("public/quotes/<str:token>/", PublicQuoteView.as_view(), name="public-quote"),
+    path(
+        "public/quotes/<str:token>/approve/",
+        PublicQuoteDecisionView.as_view(decision=QuoteDecision.APPROVE),
+        name="public-quote-approve",
+    ),
+    path(
+        "public/quotes/<str:token>/reject/",
+        PublicQuoteDecisionView.as_view(decision=QuoteDecision.REJECT),
+        name="public-quote-reject",
     ),
     path("me/", MeView.as_view(), name="me"),
     path("me/email-confirmation/", ResendEmailConfirmationView.as_view(), name="me-email-confirmation"),

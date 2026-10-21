@@ -29,7 +29,6 @@ import { cn } from '@/lib/utils'
  */
 export function AppShell() {
   const { can } = useTenant()
-  const { terms } = useCurrentTenant()
   const canConfigure = ['scheduling.configure', 'scheduling.manage', 'tenant.manage', 'members.view'].some(can)
   const unread = useUnreadConversations().data ?? 0
 
@@ -50,7 +49,7 @@ export function AppShell() {
             )}
             {can('crm.view') && (
               <li>
-                <NavItem to="/clientes" icon={<Users />} label={terms.customers} />
+                <NavItem to="/clientes" icon={<Users />} label="Clientes" />
               </li>
             )}
             {can('quotes.view') && (

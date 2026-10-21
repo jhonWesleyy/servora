@@ -33,7 +33,6 @@ const STATUSES = FILTERS.map((f) => f.value).filter(Boolean)
 
 /** Lista de clientes com busca e filtro por situação (guardados na URL) e cadastro rápido. */
 export function CustomersPage() {
-  const { terms } = useCurrentTenant()
   const { can } = useTenant()
   const filters = useUrlFilters(STATUSES)
   const status = filters.status as CustomerStatus | ''
@@ -47,18 +46,18 @@ export function CustomersPage() {
   return (
     <div className="px-4 py-5 md:px-8 md:py-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">{terms.customers}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">Clientes</h1>
         {can('crm.manage') && (
           <Button onClick={() => setCreating(true)}>
             <Plus aria-hidden />
-            Novo {terms.customer.toLowerCase()}
+            Novo cliente
           </Button>
         )}
       </div>
 
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchField
-          label={`Buscar ${terms.customers.toLowerCase()}`}
+          label="Buscar clientes"
           placeholder="Nome, telefone ou e-mail"
           value={filters.search}
           onChange={(value) => filters.update('busca', value)}
@@ -83,7 +82,7 @@ export function CustomersPage() {
               ? `Nenhum resultado para "${filters.debounced.trim()}". Confira a grafia ou busque pelo telefone.`
               : status
                 ? 'Ninguém nesta situação.'
-                : `Nenhum ${terms.customer.toLowerCase()} cadastrado. Quem for agendado pela agenda aparece aqui.`}
+                : 'Nenhum cliente cadastrado. Quem tiver uma visita agendada ou um orçamento aparece aqui.'}
           </EmptyState>
         ) : (
           <>
@@ -102,7 +101,7 @@ export function CustomersPage() {
 }
 
 function CustomerTable({ rows }: { rows: Customer[] }) {
-  const { tenant, terms } = useCurrentTenant()
+  const { tenant } = useCurrentTenant()
   const navigate = useNavigate()
   const timeZone = tenant.timezone
 
@@ -121,7 +120,7 @@ function CustomerTable({ rows }: { rows: Customer[] }) {
               Última visita
             </th>
             <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
-              Próximo {terms.appointment.toLowerCase()}
+              Próxima visita
             </th>
           </tr>
         </thead>
@@ -161,7 +160,6 @@ function CustomerTable({ rows }: { rows: Customer[] }) {
 
 /** Nome e contato; o resto (consentimento, observações) é preenchido na ficha do cliente. */
 function NewCustomerDialog({ initialName, onClose }: { initialName: string; onClose: () => void }) {
-  const { terms } = useCurrentTenant()
   const navigate = useNavigate()
   const toast = useToast()
   const save = useSaveCustomer()
@@ -206,7 +204,7 @@ function NewCustomerDialog({ initialName, onClose }: { initialName: string; onCl
   })
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title={`Novo ${terms.customer.toLowerCase()}`}>
+    <Dialog open onOpenChange={(open) => !open && onClose()} title="Novo cliente">
       <form onSubmit={onSubmit} noValidate className="grid gap-4">
         <Field label="Nome" error={errors.full_name?.message}>
           <Input autoFocus autoComplete="off" {...register('full_name')} />

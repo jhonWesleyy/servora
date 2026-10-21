@@ -118,7 +118,7 @@ export function useDeleteTimeOff() {
 export function useSaveTenant() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: Partial<Pick<Tenant, 'name' | 'timezone' | 'settings'>>) =>
+    mutationFn: (body: Partial<Pick<Tenant, 'name' | 'segment' | 'timezone' | 'settings'>>) =>
       api<Tenant>('/tenant/', { method: 'PATCH', body }),
     onSuccess: (tenant) => queryClient.setQueryData(['tenant', tenant.id], tenant),
   })

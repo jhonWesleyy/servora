@@ -20,7 +20,7 @@ interface Props {
   weekStart: string
   today: string
   professionals: Professional[]
-  /** Horários da semana, já sem os cancelados. */
+  /** Visitas da semana, já sem as canceladas. */
   appointments: Appointment[]
   workingHours: WorkingHours[]
   timeZone: string
@@ -58,7 +58,7 @@ export function WeekView({
     <div className="grid gap-3">
       {professionals.length > 1 && (
         <ChoiceChips
-          legend="Filtrar por profissional"
+          legend="Filtrar por técnico"
           tone="brand"
           options={[{ value: '', label: 'Todos' }, ...professionals.map((p) => ({ value: p.id, label: p.name }))]}
           value={professionalId}

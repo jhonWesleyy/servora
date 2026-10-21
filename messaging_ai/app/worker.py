@@ -2,7 +2,7 @@
 
 Rodar: `uv run arq app.worker.WorkerSettings`
 
-- `request_confirmations_job` (a cada 10 min): pede ao Core os horários que precisam de
+- `request_confirmations_job` (a cada 10 min): pede ao Core as visitas que precisam de
   confirmação e põe as mensagens na fila de saída.
 - `deliver_outbox_job` (a cada 20 s): entrega o que está na fila, com retentativas.
 

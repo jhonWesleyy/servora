@@ -23,7 +23,6 @@ import { WORK_ORDER_STATUS } from './labels'
 
 /** Lista de ordens de serviço. */
 export function WorkOrdersPage() {
-  const { terms } = useCurrentTenant()
   const { can } = useTenant()
   const filters = useUrlFilters(Object.keys(WORK_ORDER_STATUS))
   const query = useWorkOrders(filters.debounced, filters.status as WorkOrder['status'] | '')
@@ -38,7 +37,7 @@ export function WorkOrdersPage() {
       query={query}
       emptyMessage="Nenhuma ordem de serviço ainda. Abra uma direto ou a partir de um orçamento aprovado."
       columns={[
-        { header: terms.professional, from: 'sm', render: (order) => order.assigned_to_name ?? '—' },
+        { header: 'Técnico', from: 'sm', render: (order) => order.assigned_to_name ?? '—' },
         {
           header: 'Previsão',
           from: 'md',
@@ -58,7 +57,6 @@ function PlanningFields({
   scheduledFor: string
   onChange: (patch: { assignedTo?: string; scheduledFor?: string }) => void
 }) {
-  const { terms } = useCurrentTenant()
   const professionals = useProfessionals()
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -72,7 +70,7 @@ function PlanningFields({
           ))}
         </Select>
       </Field>
-      <Field label="Previsão" hint={`Dia combinado com o ${terms.customer.toLowerCase()}. Opcional.`}>
+      <Field label="Previsão" hint="Dia combinado com o cliente. Opcional.">
         <Input type="date" value={scheduledFor} onChange={(event) => onChange({ scheduledFor: event.target.value })} />
       </Field>
     </div>
