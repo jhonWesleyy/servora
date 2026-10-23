@@ -6,9 +6,10 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from audit.models import AuditLog
-from crm.models import Customer
+from crm.models import Address, Customer
 from permissions.roles import Role
 from scheduling.models import Appointment, AppointmentStatus, Professional, Service, TimeOff, WorkingHours
+from work_orders.models import WorkOrder, WorkOrderStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -315,3 +316,102 @@ def test_next_free_slot(book, client, tenant, other_tenant, technician, cleaning
         tenant=other_tenant, name="Limpeza de split", duration_minutes=30, price=Decimal("50.00")
     )
     assert client.get(url, {"service": str(foreign.id)}).status_code == 400
+
+
+# --- Endereço e OS da visita ---------------------------------------------------
+
+
+def make_address(customer, **fields):
+    return Address.objects.create(
+        tenant=customer.tenant,
+        customer=customer,
+        street=fields.pop("street", "Rua Augusta"),
+        city="São Paulo",
+        state="SP",
+        **fields,
+    )
+
+
+def make_work_order(customer, **fields):
+    return WorkOrder.objects.create(
+        tenant=customer.tenant, customer=customer, number=WorkOrder.objects.count() + 1, **fields
+    )
+
+
+def test_booking_uses_customers_primary_address(book, at, customer):
+    make_address(customer, street="Rua Velha")
+    primary = make_address(customer, is_primary=True)
+    body = book(at(10)).json()
+    assert body["address"] == str(primary.id)
+    assert body["address_summary"] == "Rua Augusta, s/n, São Paulo/SP"
+
+
+def test_booking_without_any_address_is_allowed(book, at):
+    body = book(at(10)).json()
+    assert (body["address"], body["address_summary"]) == (None, None)
+
+
+def test_booking_rejects_address_of_another_customer_or_inactive(book, at, tenant, other_tenant):
+    other = Customer.objects.create(tenant=tenant, full_name="Bia")
+    foreign = Customer.objects.create(tenant=other_tenant, full_name="Beto")
+    for address in (make_address(other), make_address(foreign)):
+        response = book(at(10), address=str(address.id))
+        assert response.status_code == 400
+        assert "address" in response.json()
+
+
+def test_booking_rejects_inactive_address(book, at, customer):
+    old = make_address(customer, is_active=False)
+    response = book(at(10), address=str(old.id))
+    assert response.status_code == 400
+    assert "address" in response.json()
+
+
+def test_visit_linked_to_work_order_uses_its_address(book, at, client, customer):
+    make_address(customer, is_primary=True)
+    site = make_address(customer, street="Av. Paulista", number="900")
+    order = make_work_order(customer, address=site)
+
+    body = book(at(10), work_order=str(order.id)).json()
+    assert body["work_order"] == str(order.id)
+    assert body["work_order_number"] == order.number
+    assert body["address"] == str(site.id)
+
+    listed = client.get(APPOINTMENTS, {"work_order": str(order.id)}).json()["results"]
+    assert [a["id"] for a in listed] == [body["id"]]
+
+
+def test_visit_rejects_work_order_of_another_customer_or_tenant(book, at, tenant, other_tenant):
+    other = Customer.objects.create(tenant=tenant, full_name="Bia")
+    foreign = Customer.objects.create(tenant=other_tenant, full_name="Beto")
+    for order in (make_work_order(other), make_work_order(foreign)):
+        response = book(at(10), work_order=str(order.id))
+        assert response.status_code == 400
+        assert "work_order" in response.json()
+
+
+def test_closed_work_order_takes_no_new_visits(book, at, client, customer):
+    order = make_work_order(customer, status=WorkOrderStatus.COMPLETED)
+    response = book(at(10), work_order=str(order.id))
+    assert response.status_code == 400
+    assert "work_order" in response.json()
+
+    # Uma visita que já era da OS continua editável depois que ela fecha.
+    open_order = make_work_order(customer)
+    visit = book(at(11), work_order=str(open_order.id)).json()
+    WorkOrder.objects.filter(pk=open_order.pk).update(status=WorkOrderStatus.COMPLETED)
+    response = client.patch(
+        f"{APPOINTMENTS}{visit['id']}/", {"notes": "Levar escada", "work_order": str(open_order.id)}, format="json"
+    )
+    assert response.status_code == 200, response.json()
+
+
+def test_changing_customer_resets_address(book, at, client, tenant, customer):
+    make_address(customer, is_primary=True)
+    other = Customer.objects.create(tenant=tenant, full_name="Bia")
+    theirs = make_address(other, street="Rua da Bia", is_primary=True)
+    visit = book(at(10)).json()
+
+    response = client.patch(f"{APPOINTMENTS}{visit['id']}/", {"customer": str(other.id)}, format="json")
+    assert response.status_code == 200, response.json()
+    assert response.json()["address"] == str(theirs.id)

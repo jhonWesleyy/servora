@@ -13,7 +13,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from crm.models import Customer, CustomerStatus
+from crm.addresses import primary_address, save_address
+from crm.models import Address, Customer, CustomerStatus, State
 from identity.models import Membership, User
 from permissions.roles import Role
 from quotes.approvals import approval_url
@@ -21,6 +22,7 @@ from quotes.models import Quote, QuoteItem, QuoteStatus
 from scheduling.models import Appointment, Professional, Service, TimeOff, WorkingHours
 from tenants.models import Segment, Tenant
 from tenants.sequences import next_number
+from work_orders.models import WorkOrder
 from work_orders.services import create_from_quote
 
 DEMO_EMAIL = "demo@atendepro.local"
@@ -51,6 +53,29 @@ CUSTOMERS = [
     ("Padaria Bela Vista", "5511987650003", CustomerStatus.ACTIVE),
     ("João Pereira", "5511987650004", CustomerStatus.ACTIVE),
     ("Clínica Odontológica Sorriso", "5511987650005", CustomerStatus.ACTIVE),
+]
+
+# Endereços por cliente (o primeiro é o principal):
+# (nome do local, CEP, rua, número, complemento, bairro, referência).
+ADDRESSES = [
+    [
+        ("Apartamento", "05407002", "Rua Cardeal Arcoverde", "1200", "apto 54", "Pinheiros", "Portaria 24h."),
+        ("Escritório", "04551060", "Rua Funchal", "300", "sala 82", "Vila Olímpia", ""),
+    ],
+    [
+        (
+            "",
+            "01424001",
+            "Alameda Lorena",
+            "800",
+            "",
+            "Jardim Paulista",
+            "Falar com o zelador; entrada de serviço pela lateral.",
+        )
+    ],
+    [("Loja", "01327000", "Rua Treze de Maio", "450", "", "Bela Vista", "Carga e descarga só até 10h.")],
+    [("Casa", "04036000", "Rua Domingos de Morais", "2100", "casa 2", "Vila Mariana", "")],
+    [("", "01310200", "Avenida Paulista", "1500", "conj. 1203", "Bela Vista", "Cadastro na recepção com documento.")],
 ]
 
 # Visitas de cada dia: (técnico, serviço, cliente, início).
@@ -117,9 +142,31 @@ class Command(BaseCommand):
                 tenant=tenant, phone=phone, defaults={"full_name": full_name, "status": status}
             )
             customers.append(customer)
+        for customer, addresses in zip(customers, ADDRESSES, strict=True):
+            self._addresses(tenant, customer, addresses)
 
+        waiting = self._documents(tenant, services, customers)
         self._visits(tenant, technicians, services, customers)
-        return tenant, self._documents(tenant, services, customers)
+        return tenant, waiting
+
+    def _addresses(self, tenant, customer, addresses):
+        for label, postal_code, street, number, complement, neighborhood, reference in addresses:
+            if not Address.objects.filter(customer=customer, street=street).exists():
+                save_address(
+                    Address(
+                        tenant=tenant,
+                        customer=customer,
+                        label=label,
+                        postal_code=postal_code,
+                        street=street,
+                        number=number,
+                        complement=complement,
+                        neighborhood=neighborhood,
+                        city="São Paulo",
+                        state=State.SP,
+                        reference=reference,
+                    )
+                )
 
     def _user(self, email, full_name):
         user = User.objects.filter(email=email).first()
@@ -131,6 +178,8 @@ class Command(BaseCommand):
         today = timezone.localdate(timezone=tenant.tzinfo)
         days = [today, today + timedelta(days=1)]
         Appointment.objects.filter(tenant=tenant, starts_at__date__in=days).delete()
+        # As manutenções da padaria executam a OS que veio do orçamento aprovado.
+        bakery_order = WorkOrder.objects.filter(tenant=tenant, customer=customers[2]).first()
         TimeOff.objects.filter(tenant=tenant, starts_at__date__in=days).delete()
         for day in days:
             if day.weekday() == 6:
@@ -138,9 +187,13 @@ class Command(BaseCommand):
             for technician_index, service_name, customer_index, start in VISITS:
                 service = services[service_name]
                 starts_at = datetime.combine(day, start, tzinfo=tenant.tzinfo)
+                customer = customers[customer_index]
+                linked = customer_index == 2 and service_name == "Manutenção preventiva"
                 Appointment.objects.create(
                     tenant=tenant,
-                    customer=customers[customer_index],
+                    customer=customer,
+                    address=primary_address(customer),
+                    work_order=bakery_order if linked else None,
                     professional=technicians[technician_index],
                     service=service,
                     starts_at=starts_at,
@@ -157,6 +210,12 @@ class Command(BaseCommand):
 
     def _documents(self, tenant, services, customers):
         """Um orçamento esperando o cliente (para testar o link de aprovação) e outro que já virou OS."""
+        # Documentos de uma demo anterior aos endereços ganham o endereço principal do cliente.
+        for customer in customers:
+            for model in (Quote, WorkOrder):
+                model.objects.filter(tenant=tenant, customer=customer, address=None).update(
+                    address=primary_address(customer)
+                )
         if Quote.objects.filter(tenant=tenant).exists():
             return Quote.objects.filter(tenant=tenant, status=QuoteStatus.SENT).order_by("number").first()
         today = timezone.localdate(timezone=tenant.tzinfo)
@@ -191,6 +250,7 @@ class Command(BaseCommand):
             tenant=tenant,
             number=next_number(tenant, "quote"),
             customer=customer,
+            address=primary_address(customer),
             notes=notes,
             valid_until=valid_until,
         )

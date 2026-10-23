@@ -43,6 +43,8 @@ class QuoteSerializer(PricedDocumentSerializer):
             "customer",
             "customer_name",
             "customer_phone",
+            "address",
+            "address_summary",
             "status",
             "valid_until",
             "notes",
@@ -87,7 +89,7 @@ class QuoteSerializer(PricedDocumentSerializer):
     def validate(self, attrs):
         if self.instance is not None and self.instance.status != QuoteStatus.DRAFT:
             raise serializers.ValidationError("Somente rascunhos podem ser editados. Use `revise` antes.")
-        return attrs
+        return super().validate(attrs)
 
 
 class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
@@ -98,7 +100,7 @@ class QuoteViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     `approval_url`, o link para o cliente aprovar ou recusar sozinho (`quotes.approvals`).
     """
 
-    queryset = Quote.objects.select_related("tenant", "customer", "work_order").prefetch_related("items")
+    queryset = Quote.objects.select_related("tenant", "customer", "address", "work_order").prefetch_related("items")
     serializer_class = QuoteSerializer
     tenant_permissions = {"read": "quotes.view", "write": "quotes.manage"}
 

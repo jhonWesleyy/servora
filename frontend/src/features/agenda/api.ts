@@ -118,6 +118,9 @@ export interface NewAppointment {
   service: string
   starts_at: string
   notes: string
+  /** Omitido: a API usa o endereço da OS ou o principal do cliente. */
+  address?: string | null
+  work_order?: string
 }
 
 export function useCreateAppointment() {
@@ -125,6 +128,15 @@ export function useCreateAppointment() {
   return useMutation({
     mutationFn: (body: NewAppointment) => api<Appointment>('/scheduling/appointments/', { method: 'POST', body }),
     onSuccess: invalidate,
+  })
+}
+
+/** Visitas de uma OS, da mais antiga para a mais recente (no grupo 'appointments': a agenda as recarrega). */
+export function useWorkOrderVisits(workOrderId: string) {
+  return useQuery({
+    queryKey: useTenantKey('appointments', 'work-order', workOrderId),
+    queryFn: async () =>
+      (await api<Page<Appointment>>('/scheduling/appointments/', { query: { work_order: workOrderId, ...ALL } })).results,
   })
 }
 

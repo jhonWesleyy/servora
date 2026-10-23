@@ -47,3 +47,25 @@ export const customerSchema = z.object({
   notes: z.string().max(2000),
 })
 export type CustomerForm = z.infer<typeof customerSchema>
+
+/** Siglas das UFs (as mesmas de crm.models.State). */
+export const STATES = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA',
+  'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+] as const
+
+export const addressSchema = z.object({
+  label: z.string().trim().max(50),
+  postal_code: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || value.replace(/\D/g, '').length === 8, 'CEP com 8 dígitos, ex.: 01310-100.'),
+  street: z.string().trim().min(2, 'Informe a rua.').max(150),
+  number: z.string().trim().max(20),
+  complement: z.string().trim().max(80),
+  neighborhood: z.string().trim().max(80),
+  city: z.string().trim().min(2, 'Informe a cidade.').max(80),
+  state: z.enum(STATES, 'Escolha a UF.'),
+  reference: z.string().trim().max(200),
+})
+export type AddressForm = z.infer<typeof addressSchema>

@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from audit.models import AuditLog
-from crm.models import Customer
+from crm.models import Address, Customer
 from permissions.roles import Role
 from scheduling.models import Professional
 from work_orders.models import WorkOrder
@@ -125,3 +125,20 @@ def test_list_is_scoped_and_filterable(client, work_order, other_tenant):
 
 def test_work_orders_cannot_be_deleted(client, work_order):
     assert client.delete(f"{URL}{work_order['id']}/").status_code == 405
+
+
+def test_work_order_address_follows_customer(client, customer, tenant, work_order):
+    assert work_order["address"] is None
+    home = Address.objects.create(tenant=tenant, customer=customer, street="Rua A", city="São Paulo", state="SP")
+    response = client.patch(f"{URL}{work_order['id']}/", {"address": str(home.id)}, format="json")
+    assert response.json()["address_summary"] == "Rua A, s/n, São Paulo/SP"
+
+    other = Customer.objects.create(tenant=tenant, full_name="Bia")
+    theirs = Address.objects.create(tenant=tenant, customer=other, street="Rua B", city="São Paulo", state="SP")
+    response = client.patch(f"{URL}{work_order['id']}/", {"address": str(theirs.id)}, format="json")
+    assert response.status_code == 400
+    assert "address" in response.json()
+
+    # Trocar de cliente leva o endereço principal do novo cliente (aqui nenhum, pois `theirs` não é principal).
+    response = client.patch(f"{URL}{work_order['id']}/", {"customer": str(other.id)}, format="json")
+    assert response.json()["address"] is None

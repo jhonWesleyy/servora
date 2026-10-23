@@ -20,7 +20,11 @@ Desenvolvido por [@jhonWesleyy](https://github.com/jhonWesleyy).
 - **Confirmação da visita**: um dia antes, o cliente recebe o lembrete com um link para
   confirmar ou cancelar (a resposta "SIM"/"NÃO" pela conversa também vale), e o técnico não
   perde a viagem. O escritório acompanha tudo na tela "Confirmações".
-- **Ordens de serviço** com técnico responsável, previsão, andamento e histórico.
+- **Ordens de serviço** com técnico responsável, previsão, andamento, histórico e as
+  **visitas** que executam a OS (agendadas direto da OS).
+- **Endereço do atendimento**: cada cliente tem um ou mais endereços (casa, loja,
+  condomínio), com referência e instruções de acesso; visitas, orçamentos e OS usam o
+  principal por padrão e abrem o local no mapa.
 - **Conversas (chat interno)**: o escritório lê e responde, no painel, as mensagens dos
   clientes, com contador de não lidas e ligação com a ficha do cliente.
 - **Clientes**: busca, cadastro (residencial ou empresa), origem do contato (telefone,
@@ -167,7 +171,7 @@ docs/             arquitetura e ADRs
 1. **Fase 1** (concluída): Core, esqueleto do Messaging, contratos internos e o painel web.
 2. **Fase 2** (concluída): Redis, worker, confirmações automáticas, chat interno e envio de e-mail.
 3. **Fase 3** (em andamento): a operação de serviços técnicos. Aprovação do orçamento pelo
-   cliente (pronta), endereço do atendimento, tela do técnico no celular com as visitas do dia,
+   cliente e endereço do atendimento (prontos), tela do técnico no celular com as visitas do dia,
    fechamento da OS com fotos e assinatura do cliente, PDF de orçamento e OS, e manutenção
    recorrente com lembrete (por exemplo, o plano de manutenção de ar-condicionado).
 4. **Fase 4**: planos e cobrança das empresas (com plano grátis para um técnico sozinho).

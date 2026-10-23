@@ -123,6 +123,14 @@ class Appointment(TenantScopedModel):
     customer = models.ForeignKey("crm.Customer", on_delete=models.PROTECT, related_name="appointments")
     professional = models.ForeignKey(Professional, on_delete=models.PROTECT, related_name="appointments")
     service = models.ForeignKey(Service, on_delete=models.PROTECT, related_name="appointments")
+    # Onde o técnico vai. Opcional porque visitas antigas e cadastros rápidos podem não ter.
+    address = models.ForeignKey(
+        "crm.Address", null=True, blank=True, on_delete=models.PROTECT, related_name="appointments"
+    )
+    # A OS que esta visita executa. Uma OS pode precisar de várias visitas (diagnóstico, retorno).
+    work_order = models.ForeignKey(
+        "work_orders.WorkOrder", null=True, blank=True, on_delete=models.PROTECT, related_name="appointments"
+    )
     starts_at = models.DateTimeField()
     # Sempre starts_at + duração do serviço; definido pelo serviço de agenda, nunca pelo cliente.
     ends_at = models.DateTimeField()

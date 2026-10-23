@@ -1,12 +1,23 @@
 from django.contrib import admin
 
-from crm.models import CommunicationConsent, Customer, Tag
+from crm.models import Address, CommunicationConsent, Customer, Tag
 
 
 class ConsentInline(admin.TabularInline):
     model = CommunicationConsent
     extra = 0
     readonly_fields = ["tenant", "channel", "granted", "source", "updated_at"]
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+class AddressInline(admin.StackedInline):
+    model = Address
+    extra = 0
+    fields = ["label", "postal_code", "street", "number", "complement", "neighborhood", "city", "state", "reference"]
+    readonly_fields = fields
     can_delete = False
 
     def has_add_permission(self, request, obj=None):
@@ -20,7 +31,7 @@ class CustomerAdmin(admin.ModelAdmin):
     search_fields = ["full_name", "phone", "email"]
     autocomplete_fields = ["tenant"]
     filter_horizontal = ["tags"]
-    inlines = [ConsentInline]
+    inlines = [AddressInline, ConsentInline]
 
 
 @admin.register(Tag)

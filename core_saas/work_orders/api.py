@@ -49,6 +49,8 @@ class WorkOrderSerializer(PricedDocumentSerializer):
             "customer_phone",
             "quote",
             "quote_number",
+            "address",
+            "address_summary",
             "assigned_to",
             "assigned_to_name",
             "status",
@@ -85,7 +87,7 @@ class WorkOrderSerializer(PricedDocumentSerializer):
                 raise serializers.ValidationError("OS concluída ou cancelada não pode ser alterada.")
             if instance.quote_id and "customer" in attrs and attrs["customer"] != instance.customer:
                 raise serializers.ValidationError({"customer": "OS gerada de orçamento não pode trocar de cliente."})
-        return attrs
+        return super().validate(attrs)
 
 
 class WorkOrderViewSet(
@@ -101,7 +103,7 @@ class WorkOrderViewSet(
     Ações (com `{"note"}` opcional): `start` (também retoma), `hold`, `complete`, `cancel`.
     """
 
-    queryset = WorkOrder.objects.select_related("customer", "assigned_to", "quote").prefetch_related(
+    queryset = WorkOrder.objects.select_related("customer", "address", "assigned_to", "quote").prefetch_related(
         "items", "history__actor"
     )
     serializer_class = WorkOrderSerializer

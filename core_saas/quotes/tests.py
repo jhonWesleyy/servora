@@ -5,7 +5,7 @@ import pytest
 from django.utils import timezone
 
 from audit.models import AuditLog
-from crm.models import Customer
+from crm.models import Address, Customer
 from permissions.roles import Role
 from quotes.models import Quote
 from scheduling.models import Service
@@ -201,3 +201,30 @@ def test_list_shows_customer_and_searches_by_number_or_name(client, create_quote
     assert converted["work_order_number"] == 1
     work_order = client.get(f"/api/v1/work-orders/{converted['work_order']}/").json()
     assert work_order["quote_number"] == 1 and work_order["customer_name"] == "Ana"
+
+
+def test_quote_address_defaults_to_primary_and_carries_to_work_order(client, create_quote, customer, tenant):
+    primary = Address.objects.create(
+        tenant=tenant, customer=customer, street="Rua Augusta", city="São Paulo", state="SP", is_primary=True
+    )
+    site = Address.objects.create(tenant=tenant, customer=customer, street="Av. Paulista", city="São Paulo", state="SP")
+    quote = create_quote()
+    assert quote["address"] == str(primary.id)
+
+    quote = client.patch(f"{URL}{quote['id']}/", {"address": str(site.id)}, format="json").json()
+    assert quote["address_summary"] == "Av. Paulista, s/n, São Paulo/SP"
+    action(client, quote, "send")
+    action(client, quote, "approve")
+    work_order = action(client, quote, "convert").json()
+    assert work_order["address"] == str(site.id)
+
+
+def test_quote_rejects_address_of_another_customer(create_quote, client, customer, tenant, other_tenant):
+    for owner in (
+        Customer.objects.create(tenant=tenant, full_name="Bia"),
+        Customer.objects.create(tenant=other_tenant, full_name="Beto"),
+    ):
+        address = Address.objects.create(tenant=owner.tenant, customer=owner, street="Rua X", city="Santos", state="SP")
+        response = client.post(URL, {"customer": str(customer.id), "address": str(address.id)}, format="json")
+        assert response.status_code == 400
+        assert "address" in response.json()

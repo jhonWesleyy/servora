@@ -11,12 +11,14 @@ from audit.services import record
 from common.dates import start_of_day
 from common.serializers import TenantPrimaryKeyRelatedField
 from common.views import TenantAPIMixin, TenantScopedMixin, date_param, requested_period, uuid_param
-from crm.models import Customer
+from crm.addresses import resolve_address
+from crm.models import Address, Customer
 from identity.models import Membership
 from permissions.roles import role_has_permission
 from scheduling.confirmations import OPEN_STATUSES, confirmation_url
 from scheduling.models import Appointment, AppointmentStatus, Professional, Service, TimeOff, WorkingHours
 from scheduling.services import NEXT_SLOT_SEARCH_DAYS, available_slots, booking_conflict_guard, check_slot, next_slot
+from work_orders.models import WorkOrder
 
 VIEW = "scheduling.view"
 MANAGE = "scheduling.manage"
@@ -207,6 +209,12 @@ class AppointmentSerializer(serializers.ModelSerializer):
     customer = TenantPrimaryKeyRelatedField(queryset=Customer.objects.all())
     professional = TenantPrimaryKeyRelatedField(queryset=Professional.objects.all())
     service = TenantPrimaryKeyRelatedField(queryset=Service.objects.all())
+    # Sem endereço informado, a visita usa o da OS ou o endereço principal do cliente.
+    address = TenantPrimaryKeyRelatedField(queryset=Address.objects.all(), required=False, allow_null=True)
+    work_order = TenantPrimaryKeyRelatedField(queryset=WorkOrder.objects.all(), required=False, allow_null=True)
+    address_summary = serializers.CharField(source="address.summary", read_only=True, default=None)
+    address_reference = serializers.CharField(source="address.reference", read_only=True, default=None)
+    work_order_number = serializers.IntegerField(source="work_order.number", read_only=True, default=None)
     # Nomes para exibição, para as telas da agenda não precisarem de consultas extras.
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
     # Permite ao escritório ligar ou mandar mensagem ao cliente direto da agenda.
@@ -225,6 +233,11 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "professional_name",
             "service",
             "service_name",
+            "address",
+            "address_summary",
+            "address_reference",
+            "work_order",
+            "work_order_number",
             "starts_at",
             "ends_at",
             "status",
@@ -267,7 +280,16 @@ class AppointmentSerializer(serializers.ModelSerializer):
             )
             if instance is None or service != instance.service:
                 attrs["price"] = service.price
-        return attrs
+
+        customer = attrs.get("customer", getattr(instance, "customer", None))
+        work_order = attrs.get("work_order", getattr(instance, "work_order", None))
+        if work_order is not None:
+            if work_order.customer_id != customer.pk:
+                raise serializers.ValidationError({"work_order": "Esta OS é de outro cliente."})
+            linking = "work_order" in attrs and work_order != getattr(instance, "work_order", None)
+            if linking and work_order.is_closed:
+                raise serializers.ValidationError({"work_order": "OS concluída ou cancelada não recebe novas visitas."})
+        return resolve_address(attrs, instance, fallback=work_order.address if work_order else None)
 
 
 class AppointmentViewSet(
@@ -281,10 +303,10 @@ class AppointmentViewSet(
     """Agenda. Sem exclusão: use a ação `cancel`, para o histórico ficar guardado.
 
     Filtros: `date_from` / `date_to` (AAAA-MM-DD, inclusivos, no fuso da empresa),
-    `professional`, `customer`, `status`; `ordering=-starts_at` para os mais recentes primeiro.
+    `professional`, `customer`, `work_order`, `status`; `ordering=-starts_at` para os mais recentes primeiro.
     """
 
-    queryset = Appointment.objects.select_related("customer", "professional", "service")
+    queryset = Appointment.objects.select_related("customer", "professional", "service", "address", "work_order")
     serializer_class = AppointmentSerializer
     tenant_permissions = {"read": VIEW, "write": MANAGE}
 
@@ -300,6 +322,8 @@ class AppointmentViewSet(
             queryset = queryset.filter(professional_id=professional)
         if customer := uuid_param(request, "customer"):
             queryset = queryset.filter(customer_id=customer)
+        if work_order := uuid_param(request, "work_order"):
+            queryset = queryset.filter(work_order_id=work_order)
         if status := request.query_params.get("status"):
             queryset = queryset.filter(status=status)
         if request.query_params.get("ordering") == "-starts_at":

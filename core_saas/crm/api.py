@@ -8,7 +8,8 @@ from rest_framework.response import Response
 from audit.services import record
 from common.serializers import TenantPrimaryKeyRelatedField
 from common.views import TenantScopedMixin, uuid_param
-from crm.models import CommunicationConsent, Customer, Tag, normalize_phone
+from crm.addresses import save_address
+from crm.models import Address, CommunicationConsent, Customer, Tag, normalize_phone
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -82,10 +83,84 @@ class CustomerSerializer(serializers.ModelSerializer):
         return phone
 
 
+class AddressSerializer(serializers.ModelSerializer):
+    customer = TenantPrimaryKeyRelatedField(queryset=Customer.objects.all())
+    # Aceita o CEP com máscara ("01310-100"); grava só os dígitos.
+    postal_code = serializers.CharField(max_length=12, required=False, allow_blank=True)
+    summary = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = Address
+        fields = [
+            "id",
+            "customer",
+            "label",
+            "postal_code",
+            "street",
+            "number",
+            "complement",
+            "neighborhood",
+            "city",
+            "state",
+            "reference",
+            "is_primary",
+            "is_active",
+            "summary",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["created_at", "updated_at"]
+
+    def validate_postal_code(self, value):
+        digits = "".join(ch for ch in value if ch.isdigit())
+        if digits and len(digits) != 8:
+            raise serializers.ValidationError("CEP com 8 dígitos, ex.: 01310-100.")
+        return digits
+
+    def validate_customer(self, customer):
+        if self.instance is not None and customer != self.instance.customer:
+            raise serializers.ValidationError("O endereço não pode mudar de cliente.")
+        return customer
+
+    def create(self, validated_data):
+        return save_address(Address(**validated_data))
+
+    def update(self, instance, validated_data):
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        return save_address(instance)
+
+
 class TagViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
     tenant_permissions = {"read": "crm.view", "write": "crm.manage"}
+
+
+class AddressViewSet(
+    TenantScopedMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Endereços de atendimento. Filtros: `customer`, `active=1` (só os ativos).
+
+    Sem exclusão: visitas e documentos apontam para o endereço; desative com `is_active=false`.
+    """
+
+    queryset = Address.objects.all()
+    serializer_class = AddressSerializer
+    tenant_permissions = {"read": "crm.view", "write": "crm.manage"}
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if customer := uuid_param(self.request, "customer"):
+            queryset = queryset.filter(customer_id=customer)
+        if self.request.query_params.get("active") == "1":
+            queryset = queryset.filter(is_active=True)
+        return queryset
 
 
 class CustomerViewSet(

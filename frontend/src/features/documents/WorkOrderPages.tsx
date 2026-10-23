@@ -1,3 +1,4 @@
+import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
@@ -5,11 +6,14 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { ErrorMessage, Spinner } from '@/components/ui/feedback'
 import { Input, Select } from '@/components/ui/input'
+import { Pill } from '@/components/ui/pill'
 import { useToast } from '@/components/ui/toast'
-import { useProfessionals } from '@/features/agenda/api'
+import { useProfessionals, useServices, useWorkOrderVisits } from '@/features/agenda/api'
+import { NewAppointmentDialog } from '@/features/agenda/NewAppointmentDialog'
+import { PILL_STYLES, STATUS_LABELS as VISIT_STATUS } from '@/features/agenda/status'
 import { useCustomer } from '@/features/customers/api'
 import { ApiError, describeError } from '@/lib/api'
-import { formatDateShort, formatDayShort, formatTime } from '@/lib/datetime'
+import { dayOf, formatDateShort, formatDayLong, formatDayShort, formatTime, todayIn } from '@/lib/datetime'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import { useUrlFilters } from '@/lib/useUrlFilters'
 import type { WorkOrder } from '@/lib/types'
@@ -17,7 +21,7 @@ import type { WorkOrder } from '@/lib/types'
 import { useSaveWorkOrder, useWorkOrder, useWorkOrderAction, useWorkOrders, type WorkOrderAction } from './api'
 import { DocumentEditor, type ChosenCustomer } from './DocumentEditor'
 import { DocumentList } from './DocumentList'
-import { BackLink, ConfirmDialog, DocumentSummary, StatusPill, sentence } from './DocumentParts'
+import { AddressLine, BackLink, ConfirmDialog, DocumentSummary, StatusPill, sentence } from './DocumentParts'
 import { WORK_ORDER_STATUS } from './labels'
 
 
@@ -202,6 +206,7 @@ function WorkOrderDetail({ order }: { order: WorkOrder }) {
               )}
             </span>
           </p>
+          <AddressLine summary={order.address_summary} />
         </div>
         {manage && !closed && (
           <div className="flex flex-wrap gap-2">
@@ -233,6 +238,7 @@ function WorkOrderDetail({ order }: { order: WorkOrder }) {
             key={order.updated_at}
             initial={{
               customer: { id: order.customer, name: order.customer_name, phone: order.customer_phone },
+              address: order.address,
               notes: order.notes,
               discount: order.discount,
               items: order.items,
@@ -268,24 +274,27 @@ function WorkOrderDetail({ order }: { order: WorkOrder }) {
           />
         )}
 
-        <section aria-labelledby="history-title">
-          <h2 id="history-title" className="text-base font-semibold">
-            Andamento
-          </h2>
-          <ol className="mt-3 grid gap-3 border-l border-rule pl-4">
-            {order.history.map((entry, index) => (
-              <li key={index} className="relative text-sm">
-                <span aria-hidden className="absolute top-1.5 -left-[1.3rem] size-2 rounded-full bg-rule-strong" />
-                <span className="font-medium">{WORK_ORDER_STATUS[entry.to_status]?.label ?? entry.to_status}</span>
-                <span className="block text-[13px] text-graphite">
-                  {formatDateShort(entry.created_at, timeZone)}, {formatTime(entry.created_at, timeZone)}
-                  {entry.actor && `, por ${entry.actor}`}
-                </span>
-                {entry.note && <span className="mt-0.5 block text-[13px]">{entry.note}</span>}
-              </li>
-            ))}
-          </ol>
-        </section>
+        <div className="grid gap-8">
+          <Visits order={order} />
+          <section aria-labelledby="history-title">
+            <h2 id="history-title" className="text-base font-semibold">
+              Andamento
+            </h2>
+            <ol className="mt-3 grid gap-3 border-l border-rule pl-4">
+              {order.history.map((entry, index) => (
+                <li key={index} className="relative text-sm">
+                  <span aria-hidden className="absolute top-1.5 -left-[1.3rem] size-2 rounded-full bg-rule-strong" />
+                  <span className="font-medium">{WORK_ORDER_STATUS[entry.to_status]?.label ?? entry.to_status}</span>
+                  <span className="block text-[13px] text-graphite">
+                    {formatDateShort(entry.created_at, timeZone)}, {formatTime(entry.created_at, timeZone)}
+                    {entry.actor && `, por ${entry.actor}`}
+                  </span>
+                  {entry.note && <span className="mt-0.5 block text-[13px]">{entry.note}</span>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
       </div>
 
       {dialog && (
@@ -308,5 +317,87 @@ function WorkOrderDetail({ order }: { order: WorkOrder }) {
         />
       )}
     </>
+  )
+}
+
+/** Visitas que executam a OS, com o atalho para agendar mais uma (diagnóstico, execução, retorno). */
+function Visits({ order }: { order: WorkOrder }) {
+  const { tenant } = useCurrentTenant()
+  const { can } = useTenant()
+  const toast = useToast()
+  const visits = useWorkOrderVisits(order.id)
+  const services = useServices()
+  const professionals = useProfessionals()
+  const customer = useCustomer(order.customer)
+  const [booking, setBooking] = useState(false)
+  const timeZone = tenant.timezone
+  const closed = order.status === 'completed' || order.status === 'cancelled'
+  const canBook = can('scheduling.manage') && !closed
+
+  return (
+    <section aria-labelledby="visits-title">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="visits-title" className="text-base font-semibold">
+          Visitas
+        </h2>
+        {canBook && (
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!services.data || !professionals.data || !customer.data}
+            onClick={() => setBooking(true)}
+          >
+            <CalendarPlus aria-hidden />
+            Agendar visita
+          </Button>
+        )}
+      </div>
+      {visits.isPending ? (
+        <Spinner className="mt-3 flex" />
+      ) : visits.isError ? (
+        <ErrorMessage className="mt-3">Não foi possível carregar as visitas. Recarregue a página.</ErrorMessage>
+      ) : visits.data.length === 0 ? (
+        <p className="mt-2 text-sm text-graphite">Nenhuma visita ligada a esta OS.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-rule rounded-lg border border-rule bg-surface">
+          {visits.data.map((visit) => (
+            <li key={visit.id}>
+              <Link
+                to={`/agenda?dia=${dayOf(visit.starts_at, timeZone)}`}
+                className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-paper"
+              >
+                <span className="min-w-0">
+                  <span className="block font-medium tabular-nums">
+                    {formatDateShort(visit.starts_at, timeZone)}, {formatTime(visit.starts_at, timeZone)}
+                  </span>
+                  <span className="block truncate text-[13px] text-graphite">{visit.professional_name}</span>
+                </span>
+                <Pill className={PILL_STYLES[visit.status]}>{VISIT_STATUS[visit.status]}</Pill>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {booking && services.data && professionals.data && customer.data && (
+        <NewAppointmentDialog
+          open
+          onOpenChange={(open) => !open && setBooking(false)}
+          defaults={{
+            day: order.scheduled_for ?? todayIn(timeZone),
+            professionalId: order.assigned_to ?? undefined,
+            customer: customer.data,
+            workOrderId: order.id,
+          }}
+          services={services.data}
+          professionals={professionals.data}
+          onCreated={(appointment) =>
+            toast({
+              message: `Visita da OS #${order.number} marcada para ${formatTime(appointment.starts_at, timeZone)}, ${formatDayLong(dayOf(appointment.starts_at, timeZone))}.`,
+            })
+          }
+        />
+      )}
+    </section>
   )
 }

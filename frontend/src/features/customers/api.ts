@@ -3,7 +3,16 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery } from '@tans
 
 import { api, nextPageParam } from '@/lib/api'
 import { useInvalidateTenantData, useTenantKey } from '@/lib/tenantQuery'
-import type { Appointment, AppointmentStatus, Consent, ConsentChannel, Customer, CustomerStatus, Page } from '@/lib/types'
+import type {
+  Address,
+  Appointment,
+  AppointmentStatus,
+  Consent,
+  ConsentChannel,
+  Customer,
+  CustomerStatus,
+  Page,
+} from '@/lib/types'
 
 const PAGE_SIZE = 50
 
@@ -82,5 +91,36 @@ export function useCustomerCount(customerId: string, status: AppointmentStatus) 
     queryFn: async () =>
       (await api<Page<Appointment>>('/scheduling/appointments/', { query: { customer: customerId, status, page_size: 1 } }))
         .count,
+  })
+}
+
+/** Endereços do cliente, o principal primeiro. `activeOnly` para escolher um endereço num formulário. */
+export function useAddresses(customerId: string | null, { activeOnly = false } = {}) {
+  return useQuery({
+    queryKey: useTenantKey('customers', 'addresses', customerId, activeOnly),
+    queryFn: async () =>
+      (
+        await api<Page<Address>>('/crm/addresses/', {
+          query: { customer: customerId!, active: activeOnly ? '1' : undefined, page_size: 100 },
+        })
+      ).results,
+    enabled: !!customerId,
+  })
+}
+
+export type AddressInput = Pick<
+  Address,
+  'label' | 'postal_code' | 'street' | 'number' | 'complement' | 'neighborhood' | 'city' | 'state' | 'reference'
+>
+
+export function useSaveAddress() {
+  const invalidate = useInvalidateTenantData()
+  return useMutation({
+    mutationFn: ({ id, ...body }: Partial<AddressInput & Pick<Address, 'is_primary' | 'is_active'>> & { id?: string; customer?: string }) =>
+      id
+        ? api<Address>(`/crm/addresses/${id}/`, { method: 'PATCH', body })
+        : api<Address>('/crm/addresses/', { method: 'POST', body }),
+    // Visitas e documentos mostram o texto do endereço: recarregam junto.
+    onSuccess: () => invalidate('customers', 'appointments', 'quotes', 'work-orders'),
   })
 }

@@ -59,6 +59,9 @@ export function AgendaList({ professionals, appointments, timeZone, pastUntil, e
                     <span className="block truncate text-sm text-graphite">
                       {appointment.service_name} com {appointment.professional_name}
                     </span>
+                    {appointment.address_summary && (
+                      <span className="block truncate text-[13px] text-graphite">{appointment.address_summary}</span>
+                    )}
                   </span>
                   <span
                     className={cn(

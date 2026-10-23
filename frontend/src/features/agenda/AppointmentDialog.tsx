@@ -1,4 +1,4 @@
-import { MessageCircle, Phone } from 'lucide-react'
+import { MapPin, MessageCircle, Phone } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -7,6 +7,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { ErrorMessage } from '@/components/ui/feedback'
 import { Textarea } from '@/components/ui/input'
+import { mapsHref } from '@/lib/address'
 import { describeError } from '@/lib/api'
 import { formatDayLong, formatTime, dayOf } from '@/lib/datetime'
 import { useCurrentTenant, useTenant } from '@/lib/tenant'
@@ -78,6 +79,27 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
             {formatTime(appointment.starts_at, timeZone)}–{formatTime(appointment.ends_at, timeZone)}
           </span>
         </dd>
+        {appointment.address_summary && (
+          <>
+            <dt className="text-graphite">Endereço</dt>
+            <dd>
+              {appointment.address_summary}
+              {appointment.address_reference && (
+                <span className="block text-[13px] text-graphite">{appointment.address_reference}</span>
+              )}
+              <a
+                href={mapsHref(appointment.address_summary)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-0.5 flex w-fit items-center gap-1.5 font-medium text-brand-fg hover:underline"
+              >
+                <MapPin className="size-3.5" aria-hidden />
+                Abrir no mapa
+                <span className="sr-only">(abre em nova aba)</span>
+              </a>
+            </dd>
+          </>
+        )}
         {appointment.customer_phone && (
           <>
             <dt className="text-graphite">Contato</dt>
@@ -106,6 +128,20 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
               <Link to={`/clientes/${appointment.customer}`} className="font-medium text-brand-fg hover:underline">
                 Ver ficha e histórico
               </Link>
+            </dd>
+          </>
+        )}
+        {appointment.work_order && (
+          <>
+            <dt className="text-graphite">OS</dt>
+            <dd>
+              {can('work_orders.view') ? (
+                <Link to={`/ordens/${appointment.work_order}`} className="font-medium text-brand-fg hover:underline">
+                  OS #{appointment.work_order_number}
+                </Link>
+              ) : (
+                `OS #${appointment.work_order_number}`
+              )}
             </dd>
           </>
         )}

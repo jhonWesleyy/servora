@@ -110,6 +110,14 @@ export interface Appointment {
   professional_name: string
   service: string
   service_name: string
+  /** Onde o técnico vai (null em visitas sem endereço cadastrado). */
+  address: string | null
+  address_summary: string | null
+  /** Ponto de referência e instruções de acesso do endereço. */
+  address_reference: string | null
+  /** A OS que esta visita executa, se houver. */
+  work_order: string | null
+  work_order_number: number | null
   starts_at: string
   ends_at: string
   status: AppointmentStatus
@@ -178,6 +186,31 @@ export interface Customer {
   updated_at: string
 }
 
+/** Local de atendimento do cliente. Nunca é apagado: visitas e documentos apontam para ele. */
+export interface Address {
+  id: string
+  customer: string
+  /** Ex.: Casa, Loja. */
+  label: string
+  /** CEP só com dígitos, ou "". */
+  postal_code: string
+  street: string
+  number: string
+  complement: string
+  neighborhood: string
+  city: string
+  state: string
+  /** Ponto de referência e instruções de acesso (portaria, vaga, chave). */
+  reference: string
+  /** No máximo um por cliente, sempre ativo: o padrão de visitas e documentos. */
+  is_primary: boolean
+  is_active: boolean
+  /** Endereço numa linha, montado pela API. */
+  summary: string
+  created_at: string
+  updated_at: string
+}
+
 /** Expediente semanal. `weekday` vai de segunda=0 a domingo=6 (convenção do Python); horas em "HH:MM:SS". */
 export interface WorkingHours {
   id: string
@@ -211,6 +244,8 @@ interface PricedDocument {
   customer: string
   customer_name: string
   customer_phone: string
+  address: string | null
+  address_summary: string | null
   notes: string
   items: LineItem[]
   subtotal: string

@@ -22,6 +22,7 @@ import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import type { ConsentChannel, Customer } from '@/lib/types'
 import { cn, formatMoney } from '@/lib/utils'
 
+import { AddressSection } from './AddressSection'
 import { useCustomer, useCustomerCount, useCustomerHistory, useSaveCustomer, useSetConsent } from './api'
 import {
   CHANNEL_LABELS,
@@ -92,6 +93,7 @@ function CustomerDetail({ customer }: { customer: Customer }) {
           <CustomerDocuments customerId={customer.id} />
         </div>
         <div className="grid gap-8">
+          <AddressSection customer={customer} />
           <DataSection key={customer.updated_at} customer={customer} />
           <ConsentSection customer={customer} />
         </div>

@@ -7,6 +7,7 @@ import { ErrorMessage } from '@/components/ui/feedback'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { useServices } from '@/features/agenda/api'
 import { useSaveCustomer } from '@/features/customers/api'
+import { AddressPicker, DEFAULT_ADDRESS, useAddressPayload, type AddressChoice } from '@/features/customers/AddressPicker'
 import { CustomerSearch } from '@/features/customers/CustomerSearch'
 import { ApiError } from '@/lib/api'
 import { formatPhone } from '@/lib/phone'
@@ -49,7 +50,8 @@ export interface ChosenCustomer {
 }
 
 interface Props {
-  initial: { customer: ChosenCustomer | null; notes: string; discount: string; items: LineItem[] }
+  /** `address` só existe ao editar: um documento novo deixa a API usar o endereço principal do cliente. */
+  initial: { customer: ChosenCustomer | null; address?: string | null; notes: string; discount: string; items: LineItem[] }
   /** O cliente não pode ser trocado (ex.: OS gerada de um orçamento). */
   customerLocked?: boolean
   /** Situação de quem for cadastrado aqui: orçamento costuma ser para um lead. */
@@ -78,8 +80,17 @@ export function DocumentEditor({
 }: Props) {
   const services = useServices()
   const createCustomer = useSaveCustomer()
-  const [customer, setCustomer] = useState<ChosenCustomer | null>(initial.customer)
+  const [customer, setCustomerState] = useState<ChosenCustomer | null>(initial.customer)
   const [newCustomer, setNewCustomer] = useState<{ full_name: string; phone: string } | null>(null)
+  const [address, setAddress] = useState<AddressChoice>(() =>
+    initial.address === undefined ? DEFAULT_ADDRESS : initial.address ? { kind: 'saved', id: initial.address } : { kind: 'none' },
+  )
+  const addressPayload = useAddressPayload()
+  // O endereço é do cliente: trocar o cliente volta para o endereço principal do novo.
+  const setCustomer = (next: ChosenCustomer | null) => {
+    setCustomerState(next)
+    setAddress(DEFAULT_ADDRESS)
+  }
   const [items, setItems] = useState<ItemDraft[]>(() => (initial.items.length ? initial.items.map(draft) : [draft()]))
   const [discount, setDiscount] = useState(initial.discount === '0.00' ? '' : toInput(initial.discount))
   const [notes, setNotes] = useState(initial.notes)
@@ -124,12 +135,16 @@ export function DocumentEditor({
           phone: newCustomer.phone.trim(),
           status: newCustomerStatus,
         })
-        setCustomer({ id: created.id, name: created.full_name, phone: created.phone })
+        // Sem `setCustomer`: o endereço digitado continua escolhido e é cadastrado logo abaixo.
+        setCustomerState({ id: created.id, name: created.full_name, phone: created.phone })
         setNewCustomer(null)
         customerId = created.id
       }
+      const addressId = await addressPayload(address, customerId!)
+      if (address.kind === 'draft') setAddress(addressId ? { kind: 'saved', id: addressId } : DEFAULT_ADDRESS)
       await onSubmit({
         customer: customerId!,
+        address: addressId,
         notes: notes.trim(),
         discount: discountValue.toFixed(2),
         items: items.map((item) => ({
@@ -142,7 +157,7 @@ export function DocumentEditor({
     } catch (exception) {
       if (exception instanceof ApiError) {
         const fields = exception.fieldErrors
-        setError(fields.discount ?? fields.phone ?? fields.customer ?? exception.message)
+        setError(fields.discount ?? fields.phone ?? fields.customer ?? fields.address ?? exception.message)
       } else {
         setError('Sem conexão com o servidor. Tente de novo.')
       }
@@ -206,6 +221,9 @@ export function DocumentEditor({
             />
           )}
         </fieldset>
+        {(customer || newCustomer) && (
+          <AddressPicker customerId={customer?.id ?? null} choice={address} onChange={setAddress} label="Local do serviço" />
+        )}
         {extraFields}
       </div>
 

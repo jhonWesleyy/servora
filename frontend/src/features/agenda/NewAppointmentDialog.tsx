@@ -10,14 +10,17 @@ import { ErrorMessage, Spinner } from '@/components/ui/feedback'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { dayOf, formatDayLong, formatTime, minutesOfDay, shiftDay } from '@/lib/datetime'
-import { useCurrentTenant } from '@/lib/tenant'
+import { useCurrentTenant, useTenant } from '@/lib/tenant'
 import type { Appointment, Customer, Professional, Service, Slot } from '@/lib/types'
 import { formatPhone } from '@/lib/phone'
 import { capitalize, formatMoney } from '@/lib/utils'
 
 import { useAvailability, useCreateAppointment, useNextSlot } from './api'
 import { useSaveCustomer } from '@/features/customers/api'
+import { AddressPicker, DEFAULT_ADDRESS, useAddressPayload, type AddressChoice } from '@/features/customers/AddressPicker'
 import { CustomerSearch } from '@/features/customers/CustomerSearch'
+import { useOpenWorkOrders } from '@/features/documents/api'
+import { WORK_ORDER_STATUS } from '@/features/documents/labels'
 
 import { SlotPicker } from './SlotPicker'
 
@@ -28,6 +31,8 @@ export interface NewAppointmentDefaults {
   serviceId?: string
   /** Aberto pela ficha do cliente: o cliente já vem escolhido. */
   customer?: Customer
+  /** Aberto pela OS ("Agendar visita"): a visita já vem ligada a ela. */
+  workOrderId?: string
 }
 
 interface Props {
@@ -67,8 +72,24 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
   const [chosenSlot, setSlot] = useState<Slot | null>(null)
   // O horário clicado na grade fica pré-selecionado até o usuário escolher outro.
   const [usePrefilledTime, setUsePrefilledTime] = useState(defaults.minutes !== undefined)
-  const [customer, setCustomer] = useState<Customer | null>(defaults.customer ?? null)
+  const [customer, setCustomerState] = useState<Customer | null>(defaults.customer ?? null)
   const [creatingCustomer, setCreatingCustomer] = useState(false)
+  const [address, setAddress] = useState<AddressChoice>(DEFAULT_ADDRESS)
+  const [workOrderId, setWorkOrderIdState] = useState(defaults.workOrderId ?? '')
+  // Endereço e OS pertencem ao cliente: trocar o cliente (ou a OS) volta o endereço ao padrão.
+  const setCustomer = (next: Customer | null) => {
+    setCustomerState(next)
+    setWorkOrderIdState('')
+    setAddress(DEFAULT_ADDRESS)
+  }
+  const setWorkOrderId = (next: string) => {
+    setWorkOrderIdState(next)
+    setAddress(DEFAULT_ADDRESS)
+  }
+  const { can } = useTenant()
+  const workOrders = useOpenWorkOrders(customer?.id ?? null, can('work_orders.view'))
+  const workOrder = workOrders.data?.find((order) => order.id === workOrderId)
+  const addressPayload = useAddressPayload()
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [showErrors, setShowErrors] = useState(false)
@@ -130,15 +151,20 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
     try {
       if (creatingCustomer) {
         chosen = await createCustomer.mutateAsync(customerForm.getValues())
-        setCustomer(chosen)
+        // Sem `setCustomer`: o endereço digitado continua escolhido e é cadastrado logo abaixo.
+        setCustomerState(chosen)
         setCreatingCustomer(false)
       }
+      const addressId = await addressPayload(address, chosen!.id)
+      if (address.kind === 'draft') setAddress(addressId ? { kind: 'saved', id: addressId } : DEFAULT_ADDRESS)
       const appointment = await createAppointment.mutateAsync({
         customer: chosen!.id,
         professional: slot.professional,
         service: serviceId,
         starts_at: slot.starts_at,
         notes,
+        address: addressId,
+        work_order: workOrderId || undefined,
       })
       onCreated(appointment)
       onOpenChange(false)
@@ -147,7 +173,7 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
         const fields = exception.fieldErrors
         if (fields.phone) customerForm.setError('phone', { message: fields.phone })
         if (fields.starts_at) pickSlot(null)
-        setError(fields.starts_at ?? fields.phone ?? exception.message)
+        setError(fields.starts_at ?? fields.phone ?? fields.address ?? fields.work_order ?? exception.message)
       } else {
         setError('Sem conexão com o servidor. Tente de novo.')
       }
@@ -282,6 +308,31 @@ export function NewAppointmentDialog({ open, onOpenChange, defaults, services, p
             />
           )}
         </fieldset>
+
+        {(customer || creatingCustomer) && (
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+            <div className="grid content-start gap-4">
+              <AddressPicker
+                customerId={customer?.id ?? null}
+                choice={address}
+                onChange={setAddress}
+                fallbackId={workOrder?.address}
+              />
+            </div>
+            {customer && !!workOrders.data?.length && (
+              <Field label="Ordem de serviço" hint="Opcional. A visita que executa a OS.">
+                <Select value={workOrderId} onChange={(event) => setWorkOrderId(event.target.value)}>
+                  <option value="">Sem OS</option>
+                  {workOrders.data.map((order) => (
+                    <option key={order.id} value={order.id}>
+                      OS #{order.number} ({WORK_ORDER_STATUS[order.status].label.toLowerCase()})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </div>
+        )}
 
         <Field label="Observações">
           <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={1000} />

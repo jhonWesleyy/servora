@@ -4,6 +4,8 @@ from django.db import transaction
 from rest_framework import serializers
 
 from common.serializers import TenantPrimaryKeyRelatedField
+from crm.addresses import resolve_address
+from crm.models import Address
 from scheduling.models import Service
 from tenants.sequences import next_number
 
@@ -47,6 +49,13 @@ class PricedDocumentSerializer(serializers.ModelSerializer):
 
     sequence_key: str
     item_parent_field: str
+
+    # Sem endereço informado, o documento novo usa o endereço principal do cliente.
+    address = TenantPrimaryKeyRelatedField(queryset=Address.objects.all(), required=False, allow_null=True)
+    address_summary = serializers.CharField(source="address.summary", read_only=True, default=None)
+
+    def validate(self, attrs):
+        return resolve_address(attrs, self.instance)
 
     def create(self, validated_data):
         items = validated_data.pop("items", [])

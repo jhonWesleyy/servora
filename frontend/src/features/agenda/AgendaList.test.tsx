@@ -25,6 +25,11 @@ const appointment = (id: string, professional: Professional, start: string, cust
   confirmed_at: null,
   cancelled_at: null,
   cancellation_reason: '',
+  address: null,
+  address_summary: null,
+  address_reference: null,
+  work_order: null,
+  work_order_number: null,
   confirmation_requested_at: null,
 })
 

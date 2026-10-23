@@ -17,6 +17,15 @@ vi.mock('@/features/agenda/api', () => ({
 vi.mock('@/features/customers/api', () => ({
   useSaveCustomer: () => ({ mutateAsync: vi.fn() }),
   useCustomerSearch: () => ({ data: [], isFetching: false }),
+  useSaveAddress: () => ({ mutateAsync: vi.fn() }),
+  useAddresses: () => ({
+    isPending: false,
+    isSuccess: true,
+    data: [
+      { id: 'a1', label: 'Casa', summary: 'Rua A, 1, São Paulo/SP', reference: 'Portão azul', is_primary: true },
+      { id: 'a2', label: '', summary: 'Rua B, s/n, São Paulo/SP', reference: '', is_primary: false },
+    ],
+  }),
 }))
 
 const ana = { id: 'c1', name: 'Ana', phone: '' }
@@ -43,6 +52,10 @@ describe('DocumentEditor', () => {
       />,
     )
 
+    // Um documento novo mostra o endereço principal, mas deixa a API escolher (não manda `address`).
+    expect(screen.getByLabelText('Local do serviço')).toHaveDisplayValue('Casa: Rua A, 1, São Paulo/SP')
+    expect(screen.getByText('Portão azul')).toBeInTheDocument()
+
     // Picking a service fills description and price.
     await userEvent.selectOptions(screen.getByLabelText('Serviço'), 's1')
     expect(screen.getByLabelText('Descrição')).toHaveValue('Troca de óleo')
@@ -64,6 +77,7 @@ describe('DocumentEditor', () => {
     expect(screen.getByText('Total').nextSibling).toHaveTextContent('R$ 270,00')
 
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('address', expect.anything())
     expect(onSubmit).toHaveBeenCalledWith({
       customer: 'c1',
       notes: '',
@@ -73,6 +87,41 @@ describe('DocumentEditor', () => {
         { service: null, description: 'Filtro', quantity: '1.00', unit_price: '35.90' },
       ],
     })
+  })
+})
+
+describe('DocumentEditor address', () => {
+  const editor = (address: string | null, onSubmit = vi.fn().mockResolvedValue(undefined)) => {
+    render(
+      <DocumentEditor
+        initial={{
+          customer: ana,
+          address,
+          notes: '',
+          discount: '0.00',
+          items: [{ service: null, description: 'Visita técnica', quantity: '1.00', unit_price: '80.00' }],
+        }}
+        newCustomerStatus="lead"
+        submitLabel="Salvar"
+        submittingLabel="Salvando…"
+        onSubmit={onSubmit}
+      />,
+    )
+    return onSubmit
+  }
+
+  it('keeps an existing document without address explicitly empty', async () => {
+    const onSubmit = editor(null)
+    expect(screen.getByLabelText('Local do serviço')).toHaveDisplayValue('Sem endereço')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ address: null }))
+  })
+
+  it('sends the address picked from the list', async () => {
+    const onSubmit = editor('a1')
+    await userEvent.selectOptions(screen.getByLabelText('Local do serviço'), 'a2')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ address: 'a2' }))
   })
 })
 

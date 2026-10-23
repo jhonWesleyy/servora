@@ -38,6 +38,8 @@ function useInvalidateDocuments() {
 
 export interface DocumentInput {
   customer: string
+  /** Omitido: a API usa o endereço principal do cliente. */
+  address?: string | null
   notes: string
   discount: string
   items: LineItem[]
@@ -122,4 +124,15 @@ export function useCustomerDocuments(customerId: string, enabled: { quotes: bool
     enabled: enabled.workOrders,
   })
   return { quotes, workOrders }
+}
+
+/** OS ainda abertas de um cliente, para ligar uma visita a uma delas. */
+export function useOpenWorkOrders(customerId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: useTenantKey('work-orders', 'open', customerId),
+    queryFn: async () =>
+      (await api<Page<WorkOrder>>('/work-orders/', { query: { customer: customerId!, page_size: 50 } })).results,
+    select: (orders) => orders.filter((order) => order.status !== 'completed' && order.status !== 'cancelled'),
+    enabled: enabled && !!customerId,
+  })
 }

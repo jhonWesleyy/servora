@@ -24,6 +24,7 @@ def create_from_quote(quote, *, actor=None):
             tenant=quote.tenant,
             number=next_number(quote.tenant, SEQUENCE_KEY),
             customer=quote.customer,
+            address=quote.address,
             quote=quote,
             notes=quote.notes,
             discount=quote.discount,

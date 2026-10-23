@@ -19,6 +19,8 @@ class PricedDocument(TenantScopedModel):
     """
 
     number = models.PositiveIntegerField(editable=False)
+    # Local do serviço; a OS gerada de um orçamento herda o dele.
+    address = models.ForeignKey("crm.Address", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     notes = models.TextField(blank=True)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0, editable=False)
     discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)

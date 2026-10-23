@@ -76,6 +76,78 @@ class Customer(TenantScopedModel):
         return self.full_name
 
 
+class State(models.TextChoices):
+    AC = "AC", "Acre"
+    AL = "AL", "Alagoas"
+    AP = "AP", "Amapá"
+    AM = "AM", "Amazonas"
+    BA = "BA", "Bahia"
+    CE = "CE", "Ceará"
+    DF = "DF", "Distrito Federal"
+    ES = "ES", "Espírito Santo"
+    GO = "GO", "Goiás"
+    MA = "MA", "Maranhão"
+    MT = "MT", "Mato Grosso"
+    MS = "MS", "Mato Grosso do Sul"
+    MG = "MG", "Minas Gerais"
+    PA = "PA", "Pará"
+    PB = "PB", "Paraíba"
+    PR = "PR", "Paraná"
+    PE = "PE", "Pernambuco"
+    PI = "PI", "Piauí"
+    RJ = "RJ", "Rio de Janeiro"
+    RN = "RN", "Rio Grande do Norte"
+    RS = "RS", "Rio Grande do Sul"
+    RO = "RO", "Rondônia"
+    RR = "RR", "Roraima"
+    SC = "SC", "Santa Catarina"
+    SP = "SP", "São Paulo"
+    SE = "SE", "Sergipe"
+    TO = "TO", "Tocantins"
+
+
+class Address(TenantScopedModel):
+    """Local de atendimento do cliente (casa, loja, condomínio...).
+
+    Visitas, orçamentos e OS apontam para um endereço, por isso ele nunca é apagado pela
+    API: desative em vez disso. Cada cliente tem no máximo um endereço principal, sempre
+    ativo, usado como padrão nos agendamentos e documentos (`crm.addresses`).
+    """
+
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="addresses")
+    label = models.CharField(max_length=50, blank=True, help_text="Ex.: Casa, Loja, Escritório.")
+    postal_code = models.CharField(max_length=8, blank=True, help_text="CEP, só dígitos.")
+    street = models.CharField(max_length=150)
+    number = models.CharField(max_length=20, blank=True)
+    complement = models.CharField(max_length=80, blank=True)
+    neighborhood = models.CharField(max_length=80, blank=True)
+    city = models.CharField(max_length=80)
+    state = models.CharField(max_length=2, choices=State.choices)
+    # O que o técnico precisa para chegar e entrar: ponto de referência, portaria, vaga.
+    reference = models.CharField(max_length=200, blank=True)
+    is_primary = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-is_primary", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["customer"], condition=Q(is_primary=True), name="one_primary_address_per_customer"
+            ),
+            models.CheckConstraint(condition=~Q(is_primary=True, is_active=False), name="primary_address_is_active"),
+        ]
+
+    def __str__(self):
+        return self.summary
+
+    @property
+    def summary(self):
+        """Endereço numa linha, no formato dos Correios: "Rua X, 12 - apto 3 - Bairro, Cidade/UF"."""
+        street = ", ".join(part for part in (self.street, self.number or "s/n") if part)
+        parts = [street, self.complement, self.neighborhood]
+        return " - ".join(part for part in parts if part) + f", {self.city}/{self.state}"
+
+
 class Channel(models.TextChoices):
     WHATSAPP = "whatsapp", "WhatsApp"
     INSTAGRAM = "instagram", "Instagram"

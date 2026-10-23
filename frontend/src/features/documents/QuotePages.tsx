@@ -19,7 +19,7 @@ import { formatMoney } from '@/lib/utils'
 import { useDeleteQuote, useQuote, useQuoteAction, useQuotes, useSaveQuote, type QuoteAction } from './api'
 import { DocumentEditor, type ChosenCustomer } from './DocumentEditor'
 import { DocumentList } from './DocumentList'
-import { BackLink, ConfirmDialog, DocumentSummary, StatusPill, sentence } from './DocumentParts'
+import { AddressLine, BackLink, ConfirmDialog, DocumentSummary, StatusPill, sentence } from './DocumentParts'
 import { QUOTE_STATUS } from './labels'
 
 
@@ -203,6 +203,7 @@ function QuoteDetail({ quote }: { quote: Quote }) {
             </Link>
             <span className="text-graphite">. {sentence(dates.join(', '))}</span>
           </p>
+          <AddressLine summary={quote.address_summary} />
           {quote.rejection_reason && <p className="mt-1 text-sm text-graphite">Motivo da recusa: {quote.rejection_reason}</p>}
         </div>
 
@@ -299,6 +300,7 @@ function QuoteDetail({ quote }: { quote: Quote }) {
             key={quote.updated_at}
             initial={{
               customer: { id: quote.customer, name: quote.customer_name, phone: quote.customer_phone },
+              address: quote.address,
               notes: quote.notes,
               discount: quote.discount,
               items: quote.items,

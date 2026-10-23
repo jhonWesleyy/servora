@@ -112,6 +112,7 @@ core_saas/
 - Clientes.
 - Leads.
 - Tags.
+- Enderecos de atendimento (um principal por cliente; nunca apagados, so desativados).
 - Historico comercial.
 - Consentimentos de comunicacao.
 
@@ -464,7 +465,7 @@ Fase 2 (concluida):
 Fase 3 (em andamento): operacao de servicos tecnicos.
 
 - Aprovacao do orcamento pelo cliente por link (pronta).
-- Endereco do atendimento.
+- Endereco do atendimento e visitas ligadas a ordem de servico (pronto).
 - Tela do tecnico no celular com as visitas do dia.
 - Fechamento da ordem de servico com fotos e assinatura do cliente.
 - PDF de orcamento e de ordem de servico.

@@ -1,4 +1,4 @@
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, MapPin } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
@@ -8,6 +8,7 @@ import { Field } from '@/components/ui/field'
 import { ErrorMessage } from '@/components/ui/feedback'
 import { Textarea } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
+import { mapsHref } from '@/lib/address'
 import { describeError } from '@/lib/api'
 import type { LineItem } from '@/lib/types'
 import { formatMoney } from '@/lib/utils'
@@ -27,6 +28,29 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
 
 export function StatusPill({ status }: { status: { label: string; pill: string } }) {
   return <Pill className={status.pill}>{status.label}</Pill>
+}
+
+/** Local do serviço no cabeçalho do documento, com o link para o mapa. */
+export function AddressLine({ summary }: { summary: string | null }) {
+  if (!summary) return null
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+      <span>
+        <span className="text-graphite">Local: </span>
+        {summary}
+      </span>
+      <a
+        href={mapsHref(summary)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-fg hover:underline"
+      >
+        <MapPin className="size-3.5" aria-hidden />
+        Abrir no mapa
+        <span className="sr-only">(abre em nova aba)</span>
+      </a>
+    </p>
+  )
 }
 
 const quantity = (value: string) => value.replace(/\.00$/, '').replace('.', ',')
