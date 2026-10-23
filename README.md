@@ -22,6 +22,9 @@ Desenvolvido por [@jhonWesleyy](https://github.com/jhonWesleyy).
   perde a viagem. O escritório acompanha tudo na tela "Confirmações".
 - **Ordens de serviço** com técnico responsável, previsão, andamento, histórico e as
   **visitas** que executam a OS (agendadas direto da OS).
+- **Tela "Hoje" do técnico**, feita para o celular: as visitas do dia em ordem, com endereço,
+  referência, atalhos para mapa, ligação e WhatsApp, e os passos do atendimento ("A caminho"
+  avisa o cliente pelo WhatsApp do técnico, "Iniciar" põe a OS em execução, "Concluir").
 - **Endereço do atendimento**: cada cliente tem um ou mais endereços (casa, loja,
   condomínio), com referência e instruções de acesso; visitas, orçamentos e OS usam o
   principal por padrão e abrem o local no mapa.
@@ -133,6 +136,7 @@ comando). Logins de demonstração (senha `demo-atendepro`):
 |---|---|
 | `demo@atendepro.local` | Proprietário |
 | `equipe@atendepro.local` | Equipe (escritório) |
+| `tecnico@atendepro.local` | Equipe, ligado ao técnico Carlos Mendes (abre na tela "Hoje") |
 
 ## Testes e qualidade
 
@@ -171,7 +175,7 @@ docs/             arquitetura e ADRs
 1. **Fase 1** (concluída): Core, esqueleto do Messaging, contratos internos e o painel web.
 2. **Fase 2** (concluída): Redis, worker, confirmações automáticas, chat interno e envio de e-mail.
 3. **Fase 3** (em andamento): a operação de serviços técnicos. Aprovação do orçamento pelo
-   cliente e endereço do atendimento (prontos), tela do técnico no celular com as visitas do dia,
+   cliente, endereço do atendimento e tela do técnico no celular (prontos),
    fechamento da OS com fotos e assinatura do cliente, PDF de orçamento e OS, e manutenção
    recorrente com lembrete (por exemplo, o plano de manutenção de ar-condicionado).
 4. **Fase 4**: planos e cobrança das empresas (com plano grátis para um técnico sozinho).

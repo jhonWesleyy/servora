@@ -33,6 +33,8 @@ const appointment = (id: string, professional: Professional, startsAt: string, c
   work_order: null,
   work_order_number: null,
   confirmation_requested_at: null,
+  en_route_at: null,
+  started_at: null,
 })
 
 // Carlos works Monday to Saturday, Bruno only on Tuesday; nobody on Sunday.

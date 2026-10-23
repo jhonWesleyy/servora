@@ -5,6 +5,7 @@ import {
   ChevronsUpDown,
   ClipboardList,
   FileText,
+  ListChecks,
   LogOut,
   MessagesSquare,
   Settings,
@@ -34,11 +35,18 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
-      <aside className="flex items-center gap-2 border-b border-rule bg-surface px-3 py-2 md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-3 md:py-4">
+      <aside className="flex flex-wrap items-center gap-2 border-b border-rule bg-surface px-3 py-2 md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-3 md:py-4">
         <p className="hidden px-2 text-[15px] font-semibold tracking-tight text-brand-fg md:block">AtendePro</p>
         <TenantSwitcher />
-        <nav aria-label="Principal" className="flex-1 md:mt-6">
+        {/* No celular: empresa e "Sair" na primeira linha, e o menu, que rola na horizontal, embaixo. */}
+        <nav
+          aria-label="Principal"
+          className="order-last -mx-3 w-[calc(100%+1.5rem)] overflow-x-auto px-3 md:order-none md:mx-0 md:mt-6 md:w-auto md:flex-1 md:overflow-visible md:px-0"
+        >
           <ul className="flex gap-1 md:flex-col">
+            <li>
+              <NavItem to="/hoje" icon={<ListChecks />} label="Hoje" />
+            </li>
             <li>
               <NavItem to="/agenda" icon={<CalendarDays />} label="Agenda" />
             </li>
@@ -107,7 +115,7 @@ function NavItem({ to, icon, label, badge = 0 }: { to: string; icon: ReactNode; 
       to={to}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium [&_svg]:size-4',
+          'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap [&_svg]:size-4',
           isActive ? 'bg-brand-soft text-brand-fg' : 'text-graphite hover:bg-ink/5 hover:text-ink',
         )
       }
@@ -132,7 +140,7 @@ function TenantSwitcher() {
 
   if (memberships.length < 2) {
     return (
-      <div className="min-w-0 px-2 md:mt-4">
+      <div className="min-w-0 flex-1 px-2 md:mt-4 md:flex-none">
         <p className="truncate text-sm font-semibold">{name}</p>
         <p className="text-[13px] text-graphite">{ROLE_LABELS[membership.role]}</p>
       </div>
@@ -141,7 +149,7 @@ function TenantSwitcher() {
 
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-ink/5 md:mt-4">
+      <DropdownMenu.Trigger className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-ink/5 md:mt-4 md:flex-none">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{name}</span>
           <span className="block text-[13px] text-graphite">{ROLE_LABELS[membership.role]}</span>

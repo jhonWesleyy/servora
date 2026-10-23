@@ -29,3 +29,9 @@ export function RequireTenant() {
   if (!tenant) return <FullPageSpinner />
   return <Outlet />
 }
+
+/** Página inicial: quem tem um técnico ligado ao acesso abre nas visitas do dia; os demais, na agenda. */
+export function HomeRedirect() {
+  const { membership } = useTenant()
+  return <Navigate to={membership?.professional_id ? '/hoje' : '/agenda'} replace />
+}

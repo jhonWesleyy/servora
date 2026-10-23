@@ -466,7 +466,7 @@ Fase 3 (em andamento): operacao de servicos tecnicos.
 
 - Aprovacao do orcamento pelo cliente por link (pronta).
 - Endereco do atendimento e visitas ligadas a ordem de servico (pronto).
-- Tela do tecnico no celular com as visitas do dia.
+- Tela do tecnico no celular com as visitas do dia (pronta: a caminho, iniciar e concluir).
 - Fechamento da ordem de servico com fotos e assinatura do cliente.
 - PDF de orcamento e de ordem de servico.
 - Manutencao recorrente com lembrete (por exemplo, PMOC de climatizacao).

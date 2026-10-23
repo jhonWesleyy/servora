@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import { Navigate, createBrowserRouter } from 'react-router'
 
-import { RequireAnonymous, RequireAuth, RequireTenant } from '@/app/guards'
+import { HomeRedirect, RequireAnonymous, RequireAuth, RequireTenant } from '@/app/guards'
 import { RouteError } from '@/app/RouteError'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { AppShell } from '@/features/layout/AppShell'
@@ -76,7 +76,11 @@ export const router = createBrowserRouter([
               {
                 element: <AppShell />,
                 children: [
-                  { index: true, element: <Navigate to="/agenda" replace /> },
+                  { index: true, element: <HomeRedirect /> },
+                  {
+                    path: '/hoje',
+                    lazy: async () => ({ Component: (await import('@/features/today/TodayPage')).TodayPage }),
+                  },
                   // Carregada sob demanda: a tela de login não paga pelo código da agenda.
                   {
                     path: '/agenda',

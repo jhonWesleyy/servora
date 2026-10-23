@@ -19,6 +19,8 @@ export interface Membership {
   role: Role
   /** Códigos de permissão do papel (ex.: "scheduling.configure"); a API confere em toda chamada. */
   permissions: string[]
+  /** Técnico ativo ligado a este acesso: a tela "Hoje" abre nas visitas dele. */
+  professional_id: string | null
 }
 
 export interface Me {
@@ -128,6 +130,9 @@ export interface Appointment {
   cancellation_reason: string
   /** Quando a automação pediu a confirmação ao cliente (null se ainda não pediu). */
   confirmation_requested_at: string | null
+  /** Andamento em campo (tela "Hoje"): o técnico saiu para o local e começou o serviço. */
+  en_route_at: string | null
+  started_at: string | null
 }
 
 /** Horário na tela "Confirmações", com o link público que o cliente usa para responder. */

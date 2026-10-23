@@ -143,6 +143,10 @@ class Appointment(TenantScopedModel):
     cancellation_reason = models.CharField(max_length=200, blank=True)
     # Quando a automação de confirmação pediu a confirmação ao cliente (uma vez por horário).
     confirmation_requested_at = models.DateTimeField(null=True, blank=True)
+    # Andamento em campo, marcado pelo técnico na tela "Hoje": saiu para o local e começou o serviço.
+    # Não são situações: a visita continua agendada/confirmada até ser concluída.
+    en_route_at = models.DateTimeField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["starts_at"]
@@ -163,9 +167,29 @@ class Appointment(TenantScopedModel):
     def __str__(self):
         return f"{self.customer} com {self.professional} em {self.starts_at:%Y-%m-%d %H:%M}"
 
+    @property
+    def is_open(self):
+        return self.status in (AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED)
+
+    def mark_en_route(self):
+        if not self.is_open:
+            raise ValidationError("Só visitas agendadas ou confirmadas podem ser marcadas como a caminho.")
+        if self.started_at is not None:
+            raise ValidationError("Esta visita já foi iniciada.")
+        self.en_route_at = timezone.now()
+
+    def start(self):
+        if not self.is_open:
+            raise ValidationError("Só visitas agendadas ou confirmadas podem ser iniciadas.")
+        if self.started_at is not None:
+            raise ValidationError("Esta visita já foi iniciada.")
+        self.started_at = timezone.now()
+
     def transition_to(self, status, reason=""):
         if status not in ALLOWED_TRANSITIONS.get(self.status, set()):
             raise ValidationError(f"Não é possível mudar de '{self.status}' para '{status}'.")
+        if status == AppointmentStatus.NO_SHOW and self.started_at is not None:
+            raise ValidationError("A visita já foi iniciada no local: o cliente estava presente.")
         self.status = status
         if status == AppointmentStatus.CONFIRMED:
             self.confirmed_at = timezone.now()

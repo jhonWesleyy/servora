@@ -29,6 +29,8 @@ DEMO_EMAIL = "demo@atendepro.local"
 DEMO_PASSWORD = "demo-atendepro"
 # Login do escritório com o papel `staff`, para ver o que quem não é administrador pode fazer.
 STAFF_EMAIL = "equipe@atendepro.local"
+# Login do técnico Carlos Mendes (papel `staff` ligado ao técnico): abre direto na tela "Hoje".
+TECHNICIAN_EMAIL = "tecnico@atendepro.local"
 
 # Serviço: (duração em minutos, preço).
 SERVICES = {
@@ -101,6 +103,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Demo pronta: {tenant.name}"))
         self.stdout.write(f"Proprietário: {DEMO_EMAIL} / {DEMO_PASSWORD}")
         self.stdout.write(f"Equipe:       {STAFF_EMAIL} / {DEMO_PASSWORD}")
+        self.stdout.write(f"Técnico:      {TECHNICIAN_EMAIL} / {DEMO_PASSWORD}")
         if sent_quote is not None and sent_quote.status == QuoteStatus.SENT:
             self.stdout.write(f"Orçamento #{sent_quote.number} esperando o cliente: {approval_url(sent_quote)}")
 
@@ -135,6 +138,13 @@ class Command(BaseCommand):
                         tenant=tenant, professional=technician, weekday=weekday, start_time=start, end_time=end
                     )
             technicians.append(technician)
+        technician_user = self._user(TECHNICIAN_EMAIL, "Carlos Mendes")
+        technician_access, _ = Membership.objects.get_or_create(
+            tenant=tenant, user=technician_user, defaults={"role": Role.STAFF}
+        )
+        if technicians[0].membership_id is None:
+            technicians[0].membership = technician_access
+            technicians[0].save(update_fields=["membership", "updated_at"])
 
         customers = []
         for full_name, phone, status in CUSTOMERS:

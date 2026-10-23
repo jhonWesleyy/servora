@@ -415,3 +415,48 @@ def test_changing_customer_resets_address(book, at, client, tenant, customer):
     response = client.patch(f"{APPOINTMENTS}{visit['id']}/", {"customer": str(other.id)}, format="json")
     assert response.status_code == 200, response.json()
     assert response.json()["address"] == str(theirs.id)
+
+
+# --- Andamento em campo (tela "Hoje") ------------------------------------------
+
+
+def test_en_route_then_start_records_progress(book, at, client):
+    visit = book(at(10)).json()
+    body = client.post(f"{APPOINTMENTS}{visit['id']}/en-route/").json()
+    assert body["en_route_at"] is not None and body["started_at"] is None
+    assert body["status"] == "scheduled"
+
+    body = client.post(f"{APPOINTMENTS}{visit['id']}/start/").json()
+    assert body["started_at"] is not None
+    assert AuditLog.objects.filter(action="scheduling.appointment_started").count() == 1
+
+    for action in ("start", "en-route", "no-show"):
+        response = client.post(f"{APPOINTMENTS}{visit['id']}/{action}/")
+        assert response.status_code == 400, action
+    assert client.post(f"{APPOINTMENTS}{visit['id']}/complete/").json()["status"] == "completed"
+
+
+def test_closed_visit_cannot_start(book, at, client):
+    visit = book(at(10)).json()
+    client.post(f"{APPOINTMENTS}{visit['id']}/cancel/")
+    assert client.post(f"{APPOINTMENTS}{visit['id']}/start/").status_code == 400
+    assert client.post(f"{APPOINTMENTS}{visit['id']}/en-route/").status_code == 400
+
+
+def test_starting_a_visit_puts_its_work_order_in_progress(book, at, client, customer):
+    order = make_work_order(customer, status=WorkOrderStatus.ON_HOLD)
+    visit = book(at(10), work_order=str(order.id)).json()
+    client.post(f"{APPOINTMENTS}{visit['id']}/start/")
+
+    order.refresh_from_db()
+    assert order.status == WorkOrderStatus.IN_PROGRESS
+    assert order.history.get().note == "Visita iniciada no local"
+    assert AuditLog.objects.filter(action="work_orders.work_order_in_progress").exists()
+
+
+def test_other_tenants_visit_cannot_be_started(book, at, other_tenant, make_member, api_for):
+    visit = book(at(10)).json()
+    intruder = api_for(make_member(other_tenant, role=Role.OWNER).user, other_tenant)
+    assert intruder.post(f"{APPOINTMENTS}{visit['id']}/start/").status_code == 404
+    assert intruder.post(f"{APPOINTMENTS}{visit['id']}/en-route/").status_code == 404
+    assert Appointment.objects.get(pk=visit["id"]).started_at is None

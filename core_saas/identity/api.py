@@ -21,13 +21,19 @@ class UserMembershipSerializer(serializers.ModelSerializer):
     tenant_name = serializers.CharField(source="tenant.name")
     tenant_slug = serializers.CharField(source="tenant.slug")
     permissions = serializers.SerializerMethodField()
+    # O técnico ligado a este acesso: a tela "Hoje" abre direto nas visitas dele.
+    professional_id = serializers.SerializerMethodField()
 
     class Meta:
         model = Membership
-        fields = ["tenant_id", "tenant_name", "tenant_slug", "role", "permissions"]
+        fields = ["tenant_id", "tenant_name", "tenant_slug", "role", "permissions", "professional_id"]
 
     def get_permissions(self, membership):
         return permissions_for(membership.role)
+
+    def get_professional_id(self, membership):
+        professional = getattr(membership, "professional", None)
+        return str(professional.id) if professional is not None and professional.is_active else None
 
 
 class MeSerializer(serializers.ModelSerializer):
@@ -38,7 +44,9 @@ class MeSerializer(serializers.ModelSerializer):
         fields = ["id", "email", "full_name", "email_confirmed", "memberships"]
 
     def get_memberships(self, user):
-        memberships = user.memberships.filter(is_active=True, tenant__is_active=True).select_related("tenant")
+        memberships = user.memberships.filter(is_active=True, tenant__is_active=True).select_related(
+            "tenant", "professional"
+        )
         return UserMembershipSerializer(memberships, many=True).data
 
 

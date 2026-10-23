@@ -31,6 +31,8 @@ const appointment = (id: string, professional: Professional, start: string, cust
   work_order: null,
   work_order_number: null,
   confirmation_requested_at: null,
+  en_route_at: null,
+  started_at: null,
 })
 
 describe('AgendaList', () => {

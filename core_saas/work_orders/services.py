@@ -49,3 +49,18 @@ def create_from_quote(quote, *, actor=None):
             work_order, "", WorkOrderStatus.OPEN, actor=actor, note=f"Criada a partir do orçamento #{quote.number}"
         )
     return work_order
+
+
+def start_for_visit(work_order, *, actor=None):
+    """Põe a OS em execução quando o técnico inicia uma visita dela (aberta ou pausada).
+
+    Devolve a situação anterior, ou None se a OS já estava em execução ou fechada.
+    """
+    work_order = WorkOrder.objects.select_for_update().get(pk=work_order.pk)
+    if work_order.status not in (WorkOrderStatus.OPEN, WorkOrderStatus.ON_HOLD):
+        return None
+    previous = work_order.status
+    work_order.transition_to(WorkOrderStatus.IN_PROGRESS)
+    work_order.save()
+    log_status(work_order, previous, WorkOrderStatus.IN_PROGRESS, actor=actor, note="Visita iniciada no local")
+    return previous

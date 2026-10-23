@@ -24,6 +24,8 @@ const DONE_MESSAGES: Record<AppointmentAction, string> = {
   complete: 'concluída',
   'no-show': 'registrada com cliente ausente',
   cancel: 'cancelada',
+  'en-route': 'marcada como a caminho',
+  start: 'iniciada',
 }
 
 interface Props {
@@ -152,6 +154,13 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
           <span className={cn('rounded px-1.5 py-0.5 text-[13px] font-medium', PILL_STYLES[appointment.status])}>
             {STATUS_LABELS[appointment.status]}
           </span>
+          {open && (appointment.started_at || appointment.en_route_at) && (
+            <span className="ml-2 text-[13px] text-graphite">
+              {appointment.started_at
+                ? `Em atendimento desde ${formatTime(appointment.started_at, timeZone)}`
+                : `Técnico a caminho desde ${formatTime(appointment.en_route_at!, timeZone)}`}
+            </span>
+          )}
         </dd>
         {appointment.notes && (
           <>
@@ -186,9 +195,11 @@ function AppointmentDetails({ appointment, onClose, onDone, onCancelled }: Props
           <Button variant="secondary" onClick={() => setMode('reschedule')}>
             Remarcar
           </Button>
-          <Button variant="secondary" onClick={() => void run('no-show')} disabled={action.isPending}>
-            Cliente ausente
-          </Button>
+          {!appointment.started_at && (
+            <Button variant="secondary" onClick={() => void run('no-show')} disabled={action.isPending}>
+              Cliente ausente
+            </Button>
+          )}
           <Button variant="ghost" className="text-danger hover:text-danger sm:ml-auto" onClick={() => setMode('cancel')}>
             Cancelar visita
           </Button>

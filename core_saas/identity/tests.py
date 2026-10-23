@@ -2,6 +2,7 @@ import pytest
 
 from identity.models import User
 from permissions.roles import Role, permissions_for
+from scheduling.models import Professional
 
 pytestmark = pytest.mark.django_db
 
@@ -36,6 +37,7 @@ def test_me_lists_only_active_memberships(tenant, other_tenant, make_member, api
             "tenant_slug": "alfa",
             "role": "owner",
             "permissions": permissions_for("owner"),
+            "professional_id": None,
         }
     ]
 
@@ -69,3 +71,16 @@ def test_me_exposes_permissions_per_membership(tenant, make_member, api_for):
     staff_permissions = api_for(staff.user).get("/api/v1/me/").json()["memberships"][0]["permissions"]
     assert "scheduling.manage" in staff_permissions
     assert "scheduling.configure" not in staff_permissions
+
+
+def test_me_shows_the_linked_active_technician(tenant, make_member, api_for):
+    member = make_member(tenant, role=Role.STAFF)
+    client = api_for(member.user)
+    assert client.get("/api/v1/me/").json()["memberships"][0]["professional_id"] is None
+
+    technician = Professional.objects.create(tenant=tenant, name="Carlos", membership=member)
+    assert client.get("/api/v1/me/").json()["memberships"][0]["professional_id"] == str(technician.id)
+
+    technician.is_active = False
+    technician.save()
+    assert client.get("/api/v1/me/").json()["memberships"][0]["professional_id"] is None

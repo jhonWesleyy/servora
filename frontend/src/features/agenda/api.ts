@@ -150,17 +150,19 @@ export function useRescheduleAppointment() {
   })
 }
 
-export type AppointmentAction = 'confirm' | 'complete' | 'no-show' | 'cancel'
+export type AppointmentAction = 'confirm' | 'complete' | 'no-show' | 'cancel' | 'en-route' | 'start'
 
 export function useAppointmentAction() {
   const invalidate = useInvalidateAgenda()
+  const invalidateWorkOrders = useInvalidateTenantData()
   return useMutation({
     mutationFn: ({ id, action, reason }: { id: string; action: AppointmentAction; reason?: string }) =>
       api<Appointment>(`/scheduling/appointments/${id}/${action}/`, {
         method: 'POST',
         body: action === 'cancel' ? { reason: reason ?? '' } : {},
       }),
-    onSuccess: invalidate,
+    // Iniciar a visita pode pôr a OS dela em execução.
+    onSuccess: (_, { action }) => (action === 'start' ? Promise.all([invalidate(), invalidateWorkOrders('work-orders')]) : invalidate()),
   })
 }
 

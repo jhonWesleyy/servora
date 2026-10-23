@@ -18,7 +18,8 @@ from permissions.roles import role_has_permission
 from scheduling.confirmations import OPEN_STATUSES, confirmation_url
 from scheduling.models import Appointment, AppointmentStatus, Professional, Service, TimeOff, WorkingHours
 from scheduling.services import NEXT_SLOT_SEARCH_DAYS, available_slots, booking_conflict_guard, check_slot, next_slot
-from work_orders.models import WorkOrder
+from work_orders.models import WorkOrder, WorkOrderStatus
+from work_orders.services import start_for_visit
 
 VIEW = "scheduling.view"
 MANAGE = "scheduling.manage"
@@ -247,6 +248,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "cancelled_at",
             "cancellation_reason",
             "confirmation_requested_at",
+            "en_route_at",
+            "started_at",
             "created_at",
         ]
         read_only_fields = [
@@ -257,6 +260,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "cancelled_at",
             "cancellation_reason",
             "confirmation_requested_at",
+            "en_route_at",
+            "started_at",
             "created_at",
         ]
 
@@ -388,6 +393,33 @@ class AppointmentViewSet(
     @action(detail=True, methods=["post"])
     def complete(self, request, pk=None):
         return self._transition(AppointmentStatus.COMPLETED)
+
+    @action(detail=True, methods=["post"], url_path="en-route")
+    def en_route(self, request, pk=None):
+        """O técnico saiu para o local. O aviso ao cliente sai do WhatsApp do próprio técnico (link `wa.me`)."""
+        appointment = Appointment.objects.select_for_update().get(pk=self.get_object().pk)
+        appointment.mark_en_route()
+        appointment.save(update_fields=["en_route_at", "updated_at"])
+        record("scheduling.appointment_en_route", target=appointment, request=request)
+        return Response(self.get_serializer(appointment).data)
+
+    @action(detail=True, methods=["post"])
+    def start(self, request, pk=None):
+        """O técnico começou o serviço no local; a OS da visita, se aberta ou pausada, entra em execução."""
+        appointment = Appointment.objects.select_for_update().get(pk=self.get_object().pk)
+        appointment.start()
+        appointment.save(update_fields=["started_at", "updated_at"])
+        record("scheduling.appointment_started", target=appointment, request=request)
+        if appointment.work_order is not None:
+            previous = start_for_visit(appointment.work_order, actor=request.user)
+            if previous is not None:
+                record(
+                    "work_orders.work_order_in_progress",
+                    target=appointment.work_order,
+                    changes={"from": previous, "to": WorkOrderStatus.IN_PROGRESS, "via": "visit"},
+                    request=request,
+                )
+        return Response(self.get_serializer(appointment).data)
 
     @action(detail=True, methods=["post"], url_path="no-show")
     def no_show(self, request, pk=None):
