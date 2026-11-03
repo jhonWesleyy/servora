@@ -19,7 +19,9 @@ dev = [
     "django-stubs>=6.1.2",
     "djangorestframework-stubs>=3.18.1",
     "import-linter>=2.15",
+    "pyright>=1.1.414",
     "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
     "pytest-django>=4.14.0",
     "ruff>=0.16.8",
 ]
@@ -29,6 +31,16 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["tests.py", "test_*.py"]
 # Unordered pagination silently repeats or skips rows between pages.
 filterwarnings = ["error::django.core.paginator.UnorderedObjectListWarning"]
+
+# Cobertura medida no CI (`pytest --cov`); ainda sem mínimo obrigatório (ver docs/plano-engenharia.md).
+[tool.coverage.run]
+source = ["."]
+branch = true
+omit = ["*/migrations/*", "*/tests.py", "*/test_*.py", "conftest.py", "manage.py"]
+
+[tool.coverage.report]
+skip_covered = true
+skip_empty = true
 
 [tool.ruff]
 line-length = 120

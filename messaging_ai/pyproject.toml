@@ -17,8 +17,10 @@ dependencies = [
 [dependency-groups]
 dev = [
     "import-linter>=2.15",
+    "pyright>=1.1.414",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.16.8",
 ]
 
@@ -26,6 +28,16 @@ dev = [
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
+
+# Cobertura medida no CI (`pytest --cov`); ainda sem mínimo obrigatório (ver docs/plano-engenharia.md).
+[tool.coverage.run]
+source = ["."]
+branch = true
+omit = ["migrations/*", "tests/*"]
+
+[tool.coverage.report]
+skip_covered = true
+skip_empty = true
 
 [tool.ruff]
 line-length = 120

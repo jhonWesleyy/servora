@@ -1,0 +1,35 @@
+# Atualizações semanais de dependências. Cada ecossistema abre no máximo um PR agrupado por
+# semana (mais os de segurança, que vêm à parte), e o CI decide se a atualização entra.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /core_saas
+    schedule: { interval: weekly, day: monday }
+    groups:
+      core:
+        patterns: ["*"]
+    # Django fica na LTS 5.2 de propósito; a troca de versão principal é decisão nossa.
+    ignore:
+      - dependency-name: django
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: uv
+    directory: /messaging_ai
+    schedule: { interval: weekly, day: monday }
+    groups:
+      messaging:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly, day: monday }
+    groups:
+      frontend:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions:
+        patterns: ["*"]

@@ -16,8 +16,19 @@ class ConsentInline(admin.TabularInline):
 class AddressInline(admin.StackedInline):
     model = Address
     extra = 0
-    fields = ["label", "postal_code", "street", "number", "complement", "neighborhood", "city", "state", "reference"]
-    readonly_fields = fields
+    # Uma tupla só, porque `fields` e `readonly_fields` têm tipos diferentes nos stubs do Django.
+    readonly_fields = (
+        "label",
+        "postal_code",
+        "street",
+        "number",
+        "complement",
+        "neighborhood",
+        "city",
+        "state",
+        "reference",
+    )
+    fields = readonly_fields
     can_delete = False
 
     def has_add_permission(self, request, obj=None):

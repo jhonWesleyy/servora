@@ -147,14 +147,17 @@ comando). Logins de demonstração (senha `demo-atendepro`):
 ## Testes e qualidade
 
 ```bash
-cd core_saas    && uv run pytest && uv run ruff check . && uv run lint-imports && uv run pyright
-cd messaging_ai && uv run pytest && uv run ruff check . && uv run lint-imports
-cd frontend     && npm test && npm run typecheck && npm run lint && npm run build
+cd core_saas    && uv run pytest --cov && uv run ruff check . && uv run lint-imports && uv run pyright
+cd messaging_ai && uv run pytest --cov && uv run ruff check . && uv run lint-imports && uv run pyright
+cd frontend     && npm run test:coverage && npm run typecheck && npm run lint && npm run build
 ```
 
 O GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda as mesmas
 verificações em cada push e pull request, uma por serviço, cada uma com o próprio Postgres:
-lint, formatação, fronteiras entre módulos, migrações em dia com os modelos e testes.
+lint, formatação, fronteiras entre módulos, tipos, migrações em dia com os modelos e testes, com a
+cobertura no resumo de cada execução. Testes de contagem de consultas impedem que as listas
+principais fiquem mais lentas conforme os dados crescem, e o Dependabot propõe atualizações
+de dependências toda semana.
 
 ## Organização do código
 

@@ -16,7 +16,7 @@ Como usar:
 | Etapa | Tema | Quando | Situação |
 |---|---|---|---|
 | 0 | CI e fronteiras entre módulos | — | Feita (`b584828`) |
-| 1 | Higiene do CI: tipos, cobertura, consultas, dependências | Antes do fechamento da OS | Pendente |
+| 1 | Higiene do CI: tipos, cobertura, consultas, dependências | Antes do fechamento da OS | Feita (2026-11-03) |
 | 2 | Logs estruturados e correlação entre serviços | Antes do fechamento da OS | Pendente |
 | 3 | Eventos de domínio e fim do ciclo agenda ↔ OS | Antes do fechamento da OS | Pendente |
 | 4 | ADR: fato, previsão e hipótese | Antes do Painel | Pendente |
@@ -86,6 +86,13 @@ Entregas:
 
 Critério de pronto: pyright sem erros nos dois serviços e rodando no CI; cobertura aparece em
 cada execução; os testes de consultas passam e quebram se um `select_related` for removido.
+
+**Resultado (2026-11-03):** cobertura inicial de linhas Core 94%, Messaging 87%, frontend 36%.
+Os testes de consultas ficam em `core_saas/config/test_query_counts.py` (agenda do dia,
+clientes, orçamentos e OS, com 1 e com 5 atendimentos completos); tirar o `work_order` do
+`select_related` da agenda ou as `tags` do `prefetch_related` dos clientes faz o teste falhar.
+O Dependabot não sobe Django de versão menor nem principal (fica na LTS 5.2 por decisão).
+Pendente para depois: fixar o piso de cobertura e subir a do frontend, que está baixa.
 
 Dependências novas (aprovar): `pytest-cov` (dev, Core e Messaging), `@vitest/coverage-v8`
 (dev, frontend). O Dependabot é recurso do próprio GitHub.
