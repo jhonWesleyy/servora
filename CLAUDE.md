@@ -25,6 +25,7 @@ uv run python manage.py createsuperuser             # internal admin at /admin/
 uv run pytest                                       # all tests (needs Postgres running)
 uv run pytest tenants/tests.py::test_member_reads_current_tenant   # single test
 uv run ruff check . && uv run ruff format .
+uv run lint-imports                                 # app boundary contracts ([tool.importlinter] in pyproject.toml)
 uv run python manage.py makemigrations --check --dry-run
 uv run python manage.py send_emails --loop          # e-mail retries + forgot-password mails (ADR 0007)
 ```
@@ -36,6 +37,7 @@ uv run uvicorn app.main:app --reload --port 8001
 uv run alembic upgrade head
 uv run alembic revision --autogenerate -m "..."    # then review the file
 uv run alembic check                                # models vs migrations
+uv run lint-imports                                 # layer contracts ([tool.importlinter] in pyproject.toml)
 uv run pytest                                       # uses atendepro_messaging_test (schema built from models)
 uv run pytest tests/test_webhooks.py::test_duplicate_event_is_ingested_once
 uv run ruff check . && uv run ruff format .
@@ -52,11 +54,14 @@ npm test               # Vitest; npx vitest run src/lib/api.test.ts for one file
 npm run typecheck && npm run lint && npm run build
 ```
 
+CI (`.github/workflows/ci.yml`, GitHub Actions) runs the same checks on every push to `main` and every PR: one job per service, each with its own throwaway Postgres; CI env values mirror `.env.example` (Core with `DJANGO_DEBUG=true`, Messaging gets a fresh Fernet key). Keep it in sync when a check is added here.
+
 Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (DEBUG only) → "Clima Demo Climatização" (HVAC) with technicians, services, today's and tomorrow's visits, one work order and one sent quote (its approval link is printed); owner `demo@atendepro.local`, staff `equipe@atendepro.local` and technician `tecnico@atendepro.local` (staff linked to Carlos Mendes, lands on `/hoje`), all with password `demo-atendepro`.
 
 ## Django Core conventions (`core_saas/`)
 
 - Apps live directly under `core_saas/` (`tenants`, `identity`, `permissions`, `audit`, `crm`, `scheduling`, `quotes`, `work_orders`, `integrations`, `conversations`, `emails`, plus `common` for shared bases); `config/` holds settings/urls. Settings are a single env-driven `config/settings.py`. Remaining domain apps from `docs/architecture.md` (billing) are added as needed, not pre-created empty. Each app exposes `api.py` (serializers + views) and `urls.py`, mounted at `/api/v1/<app>/`.
+- App boundaries are enforced by import-linter contracts in `pyproject.toml` (run in CI): the foundation (`tenants`, `identity`, `permissions`, `audit`, `emails`) never imports domain apps; `crm` doesn't import scheduling/quotes/work_orders; `scheduling`/`work_orders` don't import `quotes` (quote → work order is one-way); only `integrations` (and `conversations`, the chat proxy) import `integrations`/`httpx`; no app imports `config`. Contracts forbid indirect imports too. Tests and `seed_demo` may cross layers; `test_*.py` files that do are listed by name (no partial wildcards). Known exceptions not yet covered: `scheduling` ↔ `work_orders` import each other, and `common.document_serializers` imports `crm`/`scheduling`. Fix the import rather than loosening a contract; change a contract only with a reason in the commit.
 - Every model inherits `common.models.BaseModel` (UUID pk, timestamps). Business tables inherit `TenantScopedModel` (mandatory `tenant` FK, `.for_tenant()` queryset). Its default manager is deliberately unscoped, so request-facing code must scope explicitly.
 - Tenant APIs: the client sends `X-Tenant-ID`; `permissions.drf.IsTenantMember` accepts it only if the user has an active `Membership` in an active tenant, then sets `request.tenant` / `request.membership`. Viewsets over tenant data use `common.views.TenantScopedMixin` (listed **first** in bases), which filters querysets and sets `tenant` on create; non-queryset tenant views use `TenantAPIMixin`. Serializers must never expose `tenant` as writable, and every writable FK/M2M to a tenant-scoped model must use `common.serializers.TenantPrimaryKeyRelatedField` (a plain `PrimaryKeyRelatedField` would accept another tenant's IDs). Read UUID and date query params with `common.views.uuid_param` / `date_param` (400 instead of 500); `requested_period(request)` turns `date_from`/`date_to` into tenant-timezone instants (`common/dates.py::start_of_day`).
 - Authorization: each tenant view declares `tenant_permissions = {"read": "<module>.view", "write": "<module>.manage"}`; role → permission codes live in `permissions/roles.py` (`owner`/`admin`/`staff`, fixed in code for now). New modules add their codes there.
@@ -84,6 +89,7 @@ Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (
 ## Messaging & AI conventions (`messaging_ai/`)
 
 - Package `app/`, one subpackage per module from `docs/architecture.md` as it becomes needed (currently `channels`, `conversations`, `integration_logs`, `webhooks`, `delivery`, `automations`, `internal`). Import every model in `app/models.py` so Alembic/tests see it.
+- Layers are enforced by import-linter (`pyproject.toml`, run in CI): entry points (`main`/`worker`/`cli`) → `webhooks` | `internal` → `automations` → `delivery` → `conversations` | `integration_logs` → `channels` → `core_client` | `crypto` | `ratelimit` → `db` → `config`; each layer imports only those below. Only `core_client`, `channels` and `delivery` import `httpx` directly.
 - Own database (`atendepro_messaging`); Core data (`tenant_id`, `customer_id`) are plain UUID columns, no cross-DB FKs. Anything owned by the Core goes through `app/core_client.py` (`CoreClient`, `CoreDep`); it raises `CoreError`, and callers must degrade gracefully (never drop an inbound message because the Core is down).
 - Webhooks: `POST /webhooks/{webhook_key}` → `ChannelAccount` (gives `tenant_id`) → adapter verifies HMAC → adapter parses to `InboundEvent`s → `webhooks/service.py::ingest_events`. Idempotency via unique `(channel_account_id, external_event_id)` with `ON CONFLICT DO NOTHING`; each event is processed in a savepoint and logged in `webhook_events`. Unauthenticated requests store nothing.
 - Outbound messages use the outbox: `delivery.service.queue_message` stores them `queued` in the same transaction; the arq worker (`app/worker.py`) delivers with retries and logs each try in `delivery_attempts`. Automations live in `app/automations/` (confirmations: request text, SIM/NÃO parsing, consent per channel) and never change Core data except through its internal API. Webhooks are rate-limited per URL key in Redis (`app/ratelimit.py`, fails open; off when `REDIS_URL` is empty).

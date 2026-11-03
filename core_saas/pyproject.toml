@@ -18,6 +18,7 @@ dependencies = [
 dev = [
     "django-stubs>=6.1.2",
     "djangorestframework-stubs>=3.18.1",
+    "import-linter>=2.15",
     "pytest>=9.1.1",
     "pytest-django>=4.14.0",
     "ruff>=0.16.8",
@@ -43,3 +44,52 @@ venv = ".venv"
 pythonVersion = "3.14"
 # Django/DRF nested `Meta` classes always "override" the parent's; not a real issue here.
 reportIncompatibleVariableOverride = false
+
+# Fronteiras entre os apps (ver docs/architecture.md). `uv run lint-imports` quebra quando um
+# app importa outro fora do sentido permitido. Testes e o seed_demo podem atravessar camadas; o
+# import-linter não aceita curinga parcial, então cada `test_*.py` que cruza camada entra pelo nome.
+[tool.importlinter]
+root_packages = [
+    "audit", "common", "config", "conversations", "crm", "emails", "identity", "integrations",
+    "permissions", "quotes", "scheduling", "tenants", "work_orders",
+]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Fundação (tenants, identidade, permissões, auditoria, e-mail) não depende do domínio"
+type = "forbidden"
+source_modules = ["audit", "emails", "identity", "permissions", "tenants"]
+forbidden_modules = ["conversations", "crm", "integrations", "quotes", "scheduling", "work_orders"]
+ignore_imports = [
+    "**.tests -> **",
+    "identity.test_invitations -> scheduling.models",
+    "tenants.management.commands.seed_demo -> **",
+    "tenants.test_seed_demo -> **",
+]
+
+[[tool.importlinter.contracts]]
+name = "CRM é a base do domínio: não conhece agenda, documentos nem integrações"
+type = "forbidden"
+source_modules = ["crm"]
+forbidden_modules = ["conversations", "integrations", "quotes", "scheduling", "work_orders"]
+ignore_imports = ["**.tests -> **"]
+
+[[tool.importlinter.contracts]]
+name = "Agenda e ordens de serviço não conhecem orçamentos (o orçamento é quem vira OS)"
+type = "forbidden"
+source_modules = ["scheduling", "work_orders"]
+forbidden_modules = ["quotes"]
+ignore_imports = ["**.tests -> **"]
+
+[[tool.importlinter.contracts]]
+name = "Só integrations fala HTTP com outros serviços; o domínio não conhece o chat"
+type = "forbidden"
+source_modules = ["audit", "common", "crm", "emails", "identity", "permissions", "quotes", "scheduling", "tenants", "work_orders"]
+forbidden_modules = ["conversations", "httpx", "integrations"]
+ignore_imports = ["**.tests -> **"]
+
+[[tool.importlinter.contracts]]
+name = "config é a raiz da composição: nenhum app importa config"
+type = "forbidden"
+source_modules = ["audit", "common", "conversations", "crm", "emails", "identity", "integrations", "permissions", "quotes", "scheduling", "tenants", "work_orders"]
+forbidden_modules = ["config"]

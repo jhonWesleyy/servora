@@ -16,6 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.15",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
     "ruff>=0.16.8",
@@ -38,3 +39,32 @@ select = ["E", "F", "I", "B", "UP", "ASYNC"]
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.14"
+
+# Camadas do serviço (`uv run lint-imports`): cada linha só importa as de baixo. Entradas (API,
+# worker, CLI) no topo; webhooks e API interna não se conhecem; canais não sabem de conversas.
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Camadas do Messaging & AI"
+type = "layers"
+layers = [
+    "app.main | app.worker | app.cli",
+    "app.webhooks | app.internal",
+    "app.automations",
+    "app.delivery",
+    "app.conversations | app.integration_logs",
+    "app.channels",
+    "app.core_client | app.crypto | app.ratelimit",
+    "app.db",
+    "app.config",
+]
+
+[[tool.importlinter.contracts]]
+name = "Só o core_client, os canais e a entrega fazem HTTP (o resto pede ao Core pelo core_client)"
+type = "forbidden"
+source_modules = ["app.automations", "app.conversations", "app.integration_logs", "app.internal", "app.webhooks"]
+forbidden_modules = ["httpx"]
+# Vale para o import direto: passar pelo core_client ou pela entrega é justamente o caminho certo.
+allow_indirect_imports = true

@@ -96,6 +96,11 @@ Detalhes em [`docs/architecture.md`](docs/architecture.md) e nas decisões regis
 - **E-mails com fila no banco**: gravados na transação da ação, enviados logo após o commit e
   reenviados se o provedor falhar; o corpo (que leva links com token) é apagado depois do
   envio, o registro sai da fila depois de 90 dias, e "esqueci minha senha" não revela quem tem conta ([ADR 0007](docs/adr/0007-envio-de-email.md)).
+- **Fronteiras entre módulos verificadas no CI**: contratos do
+  [import-linter](https://import-linter.readthedocs.io/) no `pyproject.toml` de cada serviço
+  (a fundação não conhece o domínio, o CRM não conhece agenda nem documentos, só `integrations`
+  faz HTTP no Core, as camadas do Messaging só importam para baixo) quebram o build quando um
+  import cruza a fronteira.
 
 ## Como rodar localmente
 
@@ -141,10 +146,14 @@ comando). Logins de demonstração (senha `demo-atendepro`):
 ## Testes e qualidade
 
 ```bash
-cd core_saas    && uv run pytest && uv run ruff check . && uv run pyright
-cd messaging_ai && uv run pytest && uv run ruff check .
+cd core_saas    && uv run pytest && uv run ruff check . && uv run lint-imports && uv run pyright
+cd messaging_ai && uv run pytest && uv run ruff check . && uv run lint-imports
 cd frontend     && npm test && npm run typecheck && npm run lint && npm run build
 ```
+
+O GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda as mesmas
+verificações em cada push e pull request, uma por serviço, cada uma com o próprio Postgres:
+lint, formatação, fronteiras entre módulos, migrações em dia com os modelos e testes.
 
 ## Organização do código
 
