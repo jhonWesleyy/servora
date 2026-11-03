@@ -122,6 +122,7 @@ Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (
 
 Source of truth for design (written in Portuguese):
 - `docs/architecture.md` — full architecture, module breakdown, service boundaries, multi-tenancy, LGPD, AI policy, phased roadmap.
+- `docs/plano-engenharia.md` — staged engineering plan (CI hygiene, structured logs, domain events, fact/prediction/hypothesis ADR, reports/dashboard, production readiness) with a diagnosis table; follow one stage per commit, update its status table when a stage lands, and ask before the dependencies and owner decisions it flags.
 - `docs/adr/` — Architecture Decision Records. `0001` records the hybrid Django + FastAPI decision; `0002` the per-service database, internal API contract and service token; `0003` the React + Vite SPA (vs Next.js); `0004` team invitations by one-time link; `0005` automatic confirmations (Redis, arq, outbox, signed link); `0006` internal chat proxied by the Core; `0007` e-mail sending (outbox in the Core DB, invitation e-mail proof, confirmation, password reset); `0008` the focus on small technical-service companies (single vocabulary, `Tenant.segment`, customer quote approval by link, low-cost WhatsApp via `wa.me` links, reordered roadmap). Record new significant decisions as new numbered ADRs in the same format (Status / Contexto / Decisao / Consequencias / Alternativas).
 
 ## Planned architecture

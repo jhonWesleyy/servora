@@ -70,7 +70,8 @@ WhatsApp, Instagram, chat interno, provedores de IA
   componentes sobre Radix UI.
 
 Detalhes em [`docs/architecture.md`](docs/architecture.md) e nas decisões registradas em
-[`docs/adr/`](docs/adr/).
+[`docs/adr/`](docs/adr/). As próximas melhorias de engenharia, em etapas, estão em
+[`docs/plano-engenharia.md`](docs/plano-engenharia.md).
 
 ### Decisões que valem destacar
 
