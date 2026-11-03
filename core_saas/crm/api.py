@@ -110,6 +110,10 @@ class AddressSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
+        # Desde o DRF 3.18.2 a restrição condicional "um principal por cliente" vira validador do
+        # serializer e recusaria marcar outro endereço como principal antes de `save_address`
+        # tirar a marca do anterior. Quem garante a regra é `save_address`, e o banco é a rede.
+        validators = []
 
     def validate_postal_code(self, value):
         digits = "".join(ch for ch in value if ch.isdigit())
