@@ -106,7 +106,7 @@ class AppointmentStatus(models.TextChoices):
 # Situações que liberam o horário do profissional.
 RELEASED_STATUSES = [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW]
 
-ALLOWED_TRANSITIONS = {
+ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     AppointmentStatus.SCHEDULED: {
         AppointmentStatus.CONFIRMED,
         AppointmentStatus.CANCELLED,
