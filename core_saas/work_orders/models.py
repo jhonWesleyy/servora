@@ -15,7 +15,7 @@ class WorkOrderStatus(models.TextChoices):
     CANCELLED = "cancelled", "Cancelada"
 
 
-ALLOWED_TRANSITIONS = {
+ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     WorkOrderStatus.OPEN: {
         WorkOrderStatus.IN_PROGRESS,
         WorkOrderStatus.ON_HOLD,

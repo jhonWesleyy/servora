@@ -13,7 +13,7 @@ class QuoteStatus(models.TextChoices):
     CONVERTED = "converted", "Convertido em OS"
 
 
-ALLOWED_TRANSITIONS = {
+ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     QuoteStatus.DRAFT: {QuoteStatus.SENT},
     QuoteStatus.SENT: {QuoteStatus.APPROVED, QuoteStatus.REJECTED, QuoteStatus.DRAFT},
     QuoteStatus.REJECTED: {QuoteStatus.DRAFT},
