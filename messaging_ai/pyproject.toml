@@ -29,7 +29,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 
-# Cobertura medida no CI (`pytest --cov`); ainda sem mínimo obrigatório (ver docs/plano-engenharia.md).
+# Cobertura medida no CI (`pytest --cov`); ainda sem mínimo obrigatório.
 [tool.coverage.run]
 source = ["."]
 branch = true

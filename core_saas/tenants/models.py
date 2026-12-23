@@ -7,7 +7,7 @@ from common.models import BaseModel
 
 
 class Segment(models.TextChoices):
-    """Ramo de serviço técnico da empresa (ADR 0008). Não muda os textos das telas: serve para
+    """Ramo de serviço técnico da empresa. Não muda os textos das telas: serve para
     relatórios, catálogo inicial de serviços e regras próprias de um ramo."""
 
     HVAC = "hvac", "Climatização e refrigeração"

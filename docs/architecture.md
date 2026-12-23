@@ -2,7 +2,7 @@
 
 ## Publico
 
-Pequenas empresas de servicos tecnicos (de 1 a 10 tecnicos): climatizacao e refrigeracao, assistencia tecnica, controle de pragas, manutencao predial e residencial, eletrica e hidraulica, comecando por Sao Paulo. O fluxo central e o pedido do cliente virar orcamento, o orcamento aprovado pelo cliente virar ordem de servico, e a visita do tecnico ser agendada, confirmada e concluida. Ver ADR 0008.
+Pequenas empresas de servicos tecnicos (de 1 a 10 tecnicos): climatizacao e refrigeracao, assistencia tecnica, controle de pragas, manutencao predial e residencial, eletrica e hidraulica, comecando por Sao Paulo. O fluxo central e o pedido do cliente virar orcamento, o orcamento aprovado pelo cliente virar ordem de servico, e a visita do tecnico ser agendada, confirmada e concluida.
 
 ## Decisao Arquitetural
 

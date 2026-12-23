@@ -1,4 +1,4 @@
-# Roda as mesmas verificações do dia a dia (ver CLAUDE.md) em cada push e pull request.
+# Roda as mesmas verificações do dia a dia (ver README.md) em cada push e pull request.
 # Um job por serviço: cada um tem o próprio Postgres descartável e não depende dos outros.
 name: CI
 

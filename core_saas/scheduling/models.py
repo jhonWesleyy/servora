@@ -118,7 +118,7 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
 
 
 class Appointment(TenantScopedModel):
-    """Uma visita do técnico ao cliente para realizar um serviço (ADR 0008)."""
+    """Uma visita do técnico ao cliente para realizar um serviço."""
 
     customer = models.ForeignKey("crm.Customer", on_delete=models.PROTECT, related_name="appointments")
     professional = models.ForeignKey(Professional, on_delete=models.PROTECT, related_name="appointments")

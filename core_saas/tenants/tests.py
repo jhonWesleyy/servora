@@ -61,7 +61,7 @@ def test_admin_updates_tenant_and_is_audited(tenant, make_member, api_for):
     assert log.actor == member.user
     assert log.changes == {"name": "Alfa Premium", "segment": "hvac"}
 
-    # Only the technical-service segments exist (ADR 0008).
+    # Only the technical-service segments exist.
     old = api_for(member.user, tenant).patch(URL, {"segment": "barbershop"}, format="json")
     assert old.status_code == 400 and "segment" in old.json()
 

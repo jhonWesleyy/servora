@@ -1,4 +1,4 @@
-"""Aprovação do orçamento pelo cliente, pelo link recebido no WhatsApp (ADR 0008).
+"""Aprovação do orçamento pelo cliente, pelo link recebido no WhatsApp.
 
 O token é assinado (`django.core.signing`), sem tabela, e carrega o id do orçamento e o
 instante em que ele foi enviado: editar e reenviar gera outro link, e o anterior para de

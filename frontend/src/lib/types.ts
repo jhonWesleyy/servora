@@ -2,7 +2,7 @@
 
 export type Role = 'owner' | 'admin' | 'staff'
 
-/** Ramo de serviço técnico da empresa (ADR 0008). Não muda os textos das telas. */
+/** Ramo de serviço técnico da empresa. Não muda os textos das telas. */
 export type Segment =
   | 'hvac'
   | 'appliance_repair'

@@ -32,7 +32,7 @@ python_files = ["tests.py", "test_*.py"]
 # Unordered pagination silently repeats or skips rows between pages.
 filterwarnings = ["error::django.core.paginator.UnorderedObjectListWarning"]
 
-# Cobertura medida no CI (`pytest --cov`); ainda sem mínimo obrigatório (ver docs/plano-engenharia.md).
+# Cobertura medida no CI (`pytest --cov`); ainda sem mínimo obrigatório.
 [tool.coverage.run]
 source = ["."]
 branch = true

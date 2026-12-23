@@ -41,8 +41,7 @@ Desenvolvido por [@jhonWesleyy](https://github.com/jhonWesleyy).
   filtrada por ela; uma pessoa pode trabalhar em mais de uma empresa com papéis diferentes.
 - **Custo baixo por desenho**: no plano básico as mensagens saem do WhatsApp da própria
   empresa, por links com o texto pronto, e o cliente responde pelos links públicos; nada de
-  cobrança por mensagem nem biblioteca não oficial que arrisque o número da empresa
-  ([ADR 0008](docs/adr/0008-foco-em-servicos-tecnicos.md)).
+  cobrança por mensagem nem biblioteca não oficial que arrisque o número da empresa.
 
 ## Arquitetura
 
@@ -70,8 +69,7 @@ WhatsApp, Instagram, chat interno, provedores de IA
   componentes sobre Radix UI.
 
 Detalhes em [`docs/architecture.md`](docs/architecture.md) e nas decisões registradas em
-[`docs/adr/`](docs/adr/). As próximas melhorias de engenharia, em etapas, estão em
-[`docs/plano-engenharia.md`](docs/plano-engenharia.md).
+[`docs/adr/`](docs/adr/).
 
 ### Decisões que valem destacar
 
@@ -90,8 +88,7 @@ Detalhes em [`docs/architecture.md`](docs/architecture.md) e nas decisões regis
   ([ADR 0005](docs/adr/0005-confirmacoes-automaticas-redis.md)).
 - **Links públicos assinados, sem tabela**: confirmar a visita e aprovar o orçamento usam
   tokens assinados; o do orçamento deixa de valer quando ele é revisado e reenviado, e a
-  página mostra só o que o cliente precisa para decidir
-  ([ADR 0008](docs/adr/0008-foco-em-servicos-tecnicos.md)).
+  página mostra só o que o cliente precisa para decidir.
 - **Convites por link de uso único** (o banco guarda só o hash do token), com as regras de
   quem pode dar ou tirar acesso de quem ([ADR 0004](docs/adr/0004-convites-por-link.md)).
 - **E-mails com fila no banco**: gravados na transação da ação, enviados logo após o commit e

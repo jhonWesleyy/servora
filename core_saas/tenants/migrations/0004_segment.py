@@ -1,6 +1,6 @@
 from django.db import migrations, models
 
-# Ramos de serviço técnico (ADR 0008). Os segmentos do público anterior não têm equivalente.
+# Ramos de serviço técnico. Os segmentos do público anterior não têm equivalente.
 NEW_SEGMENTS = {"hvac", "appliance_repair", "pest_control", "maintenance", "electrical", "plumbing", "other"}
 
 
