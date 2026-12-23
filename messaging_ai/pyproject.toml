@@ -47,7 +47,7 @@ extend-exclude = ["migrations/versions"]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
 
 [tool.pyright]
-# Used by the pyright-lsp Claude Code plugin and editors: resolve imports from the uv venv.
+# Usado pelo pyright e pelos editores: resolve os imports a partir do venv do uv.
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.14"
