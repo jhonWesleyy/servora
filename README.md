@@ -194,3 +194,8 @@ docs/             arquitetura e ADRs
 4. **Fase 4**: planos e cobrança das empresas (com plano grátis para um técnico sozinho).
 5. **Fase 5**: WhatsApp oficial num plano superior (custo repassado), IA opcional com limite
    por plano, processamento dos webhooks no worker e observabilidade.
+
+## Licença
+
+Copyright © 2026 Jhonatta Wesley (JW.dev). Todos os direitos reservados. O uso, a cópia e a
+distribuição dependem de autorização por escrito; veja [LICENSE](LICENSE).
