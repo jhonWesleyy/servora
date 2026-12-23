@@ -36,7 +36,7 @@ export function AppShell() {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
       <aside className="flex flex-wrap items-center gap-2 border-b border-rule bg-surface px-3 py-2 md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-3 md:py-4">
-        <p className="hidden px-2 text-[15px] font-semibold tracking-tight text-brand-fg md:block">AtendePro</p>
+        <p className="hidden px-2 text-[15px] font-semibold tracking-tight text-brand-fg md:block">Servora</p>
         <TenantSwitcher />
         {/* No celular: empresa e "Sair" na primeira linha, e o menu, que rola na horizontal, embaixo. */}
         <nav

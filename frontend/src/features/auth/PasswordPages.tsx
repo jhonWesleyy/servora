@@ -35,7 +35,7 @@ export function ForgotPasswordPage() {
       <AuthFrame>
         <h1 className="mt-6 text-2xl font-semibold tracking-tight">Confira seu e-mail</h1>
         <p className="mt-2 text-sm text-graphite">
-          Se {request.variables} tiver conta no AtendePro, enviamos um link para criar uma nova senha. Ele vale 2
+          Se {request.variables} tiver conta no Servora, enviamos um link para criar uma nova senha. Ele vale 2
           horas. Não chegou em alguns minutos? Confira a caixa de spam.
         </p>
         {loginLink}

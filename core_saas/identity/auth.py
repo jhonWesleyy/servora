@@ -197,7 +197,7 @@ class AcceptInvitationView(AuthView):
                     request=request,
                 )
                 return Response(
-                    {"password": ["Senha incorreta. Use a senha com que você já entra no AtendePro."]},
+                    {"password": ["Senha incorreta. Use a senha com que você já entra no Servora."]},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
         elif knows_password:
@@ -311,7 +311,7 @@ class ForgotPasswordView(AuthView):
             # Sem autor: qualquer pessoa pode pedir pelo e-mail de outra.
             record("auth.password_reset_requested", target=user, request=request)
         return Response(
-            {"detail": "Se este e-mail tiver conta no AtendePro, enviamos um link para criar uma nova senha."},
+            {"detail": "Se este e-mail tiver conta no Servora, enviamos um link para criar uma nova senha."},
             status=status.HTTP_202_ACCEPTED,
         )
 

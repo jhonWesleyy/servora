@@ -8,7 +8,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+asyncpg://atendepro:atendepro@localhost:5432/atendepro_messaging"
+    database_url: str = "postgresql+asyncpg://servora:servora@localhost:5432/servora_messaging"
     # Django Core SaaS, acessado só pela API interna.
     core_api_url: str = "http://localhost:8000"
     core_timeout_seconds: float = 5.0

@@ -281,7 +281,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
           void submit()
         }}
       >
-        <Field label="E-mail" hint="A pessoa entra com este e-mail. Se já usa o AtendePro, entra com a senha que já tem.">
+        <Field label="E-mail" hint="A pessoa entra com este e-mail. Se já usa o Servora, entra com a senha que já tem.">
           <Input type="email" autoFocus autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} />
         </Field>
         <Field label="Papel" hint={ROLE_HINTS[role]}>
@@ -315,7 +315,7 @@ function LinkDialog({ invitation, onClose }: { invitation: CreatedInvitation; on
   const { tenant } = useCurrentTenant()
   const [copied, setCopied] = useState(false)
   const url = invitationLink(invitation.token)
-  const message = `Você foi convidado para acessar ${tenant.name} no AtendePro. Crie seu acesso por este link (vale 7 dias): ${url}`
+  const message = `Você foi convidado para acessar ${tenant.name} no Servora. Crie seu acesso por este link (vale 7 dias): ${url}`
 
   const copy = async () => {
     try {

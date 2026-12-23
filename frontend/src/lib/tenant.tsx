@@ -10,7 +10,7 @@ import { useAuth } from './auth'
 import { applyBrand, resetBrand } from './brand'
 import type { Membership, Tenant } from './types'
 
-const STORAGE_KEY = 'atendepro.tenant'
+const STORAGE_KEY = 'servora.tenant'
 
 interface TenantContextValue {
   memberships: Membership[]

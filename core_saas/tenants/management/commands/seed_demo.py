@@ -25,12 +25,12 @@ from tenants.sequences import next_number
 from work_orders.models import WorkOrder
 from work_orders.services import create_from_quote
 
-DEMO_EMAIL = "demo@atendepro.local"
-DEMO_PASSWORD = "demo-atendepro"
+DEMO_EMAIL = "demo@servora.local"
+DEMO_PASSWORD = "demo-servora"
 # Login do escritório com o papel `staff`, para ver o que quem não é administrador pode fazer.
-STAFF_EMAIL = "equipe@atendepro.local"
+STAFF_EMAIL = "equipe@servora.local"
 # Login do técnico Carlos Mendes (papel `staff` ligado ao técnico): abre direto na tela "Hoje".
-TECHNICIAN_EMAIL = "tecnico@atendepro.local"
+TECHNICIAN_EMAIL = "tecnico@servora.local"
 
 # Serviço: (duração em minutos, preço).
 SERVICES = {

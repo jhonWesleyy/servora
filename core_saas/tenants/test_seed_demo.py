@@ -18,7 +18,7 @@ def test_seed_demo_is_idempotent():
     call_command("seed_demo")
 
     tenant = Tenant.objects.get(slug="clima-demo")
-    assert User.objects.get(email="demo@atendepro.local").memberships.get().tenant == tenant
+    assert User.objects.get(email="demo@servora.local").memberships.get().tenant == tenant
     assert Appointment.objects.count() == count
     # One quote waiting for the customer's answer, one already turned into a work order; never duplicated.
     assert sorted(Quote.objects.filter(tenant=tenant).values_list("status", flat=True)) == ["converted", "sent"]

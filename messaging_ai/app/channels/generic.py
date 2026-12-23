@@ -7,7 +7,7 @@ X-Signature: sha256=<hex HMAC-SHA256 of the raw body with the account secret>
  "from_name": "Ana", "text": "Oi", "timestamp": "2026-09-22T10:00:00-03:00"}}
 
 Saída: POST em `ChannelAccount.outbound_url`, assinado do mesmo jeito (`X-Signature`)
-com o segredo da conta, para quem recebe conferir que veio do AtendePro:
+com o segredo da conta, para quem recebe conferir que veio do Servora:
 
 {"message_id": "...", "to": "5511987654321", "text": "..."}
 """

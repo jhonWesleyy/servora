@@ -1,4 +1,4 @@
-"""Configurações do Django do AtendePro Core SaaS.
+"""Configurações do Django do Servora Core SaaS.
 
 Tudo que muda por ambiente vem de variáveis de ambiente (ou de um `.env` local,
 ver `.env.example`).
@@ -24,7 +24,7 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("DJANGO_CSRF_TRUSTED_ORIGINS")
-# Segredo compartilhado com os outros serviços do AtendePro para chamar /internal/v1/ (ver integrations/internal.py).
+# Segredo compartilhado com os outros serviços do Servora para chamar /internal/v1/ (ver integrations/internal.py).
 INTERNAL_SERVICE_TOKEN = env("INTERNAL_SERVICE_TOKEN")
 
 INSTALLED_APPS = [
@@ -113,7 +113,7 @@ EMAIL_HOST_PASSWORD = env.str("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 # O envio acontece logo após o commit, dentro da requisição: um provedor lento não pode segurá-la muito.
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
-DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="AtendePro <nao-responda@atendepro.local>")
+DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="Servora <nao-responda@servora.local>")
 
 AUTH_USER_MODEL = "identity.User"
 # Link de nova senha: curto, e deixa de valer quando a senha muda ou a pessoa entra.
@@ -181,7 +181,7 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 JWT_REFRESH_COOKIE = {
-    "key": "atendepro_refresh",
+    "key": "servora_refresh",
     "path": "/api/v1/auth/",
     "httponly": True,
     "secure": not DEBUG,

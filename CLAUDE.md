@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-AtendePro is a multi-tenant B2B SaaS for small technical-service companies (1–10 technicians: HVAC, appliance repair, pest control, building/home maintenance, electrical, plumbing), starting in São Paulo (ADR 0008; it used to target barbershops, which is gone from code and docs). Phases 1 and 2 are done; phase 3 (field-service operations) is in progress: the Django Core exists in `core_saas/` (foundation, `crm` with service addresses, `scheduling`, `quotes`, `work_orders`, JWT auth, internal API); the FastAPI Messaging & AI skeleton exists in `messaging_ai/`; the React SPA lives in `frontend/` (login, tenant choice, agenda, confirmations, conversations, customers, quotes, work orders, settings, team invitations).
+Servora is a multi-tenant B2B SaaS for small technical-service companies (1–10 technicians: HVAC, appliance repair, pest control, building/home maintenance, electrical, plumbing), starting in São Paulo (ADR 0008; it used to target barbershops, which is gone from code and docs). Phases 1 and 2 are done; phase 3 (field-service operations) is in progress: the Django Core exists in `core_saas/` (foundation, `crm` with service addresses, `scheduling`, `quotes`, `work_orders`, JWT auth, internal API); the FastAPI Messaging & AI skeleton exists in `messaging_ai/`; the React SPA lives in `frontend/` (login, tenant choice, agenda, confirmations, conversations, customers, quotes, work orders, settings, team invitations).
 
 ## Language
 
@@ -41,7 +41,7 @@ uv run alembic revision --autogenerate -m "..."    # then review the file
 uv run alembic check                                # models vs migrations
 uv run lint-imports                                 # layer contracts ([tool.importlinter] in pyproject.toml)
 uv run pyright && uv run pytest --cov
-uv run pytest                                       # uses atendepro_messaging_test (schema built from models)
+uv run pytest                                       # uses servora_messaging_test (schema built from models)
 uv run pytest tests/test_webhooks.py::test_duplicate_event_is_ingested_once
 uv run ruff check . && uv run ruff format .
 uv run python -m app.cli create-channel-account --tenant-id <uuid> --name "..." [--outbound-url URL]   # prints webhook URL + HMAC secret
@@ -60,7 +60,7 @@ npm run typecheck && npm run lint && npm run build
 
 CI (`.github/workflows/ci.yml`, GitHub Actions) runs the same checks on every push to `main` and every PR: one job per service, each with its own throwaway Postgres; CI env values mirror `.env.example` (Core with `DJANGO_DEBUG=true`, Messaging gets a fresh Fernet key). It also runs pyright and coverage (printed in the run summary, no minimum yet). Dependabot (`.github/dependabot.yml`) opens one grouped PR per ecosystem weekly and never bumps Django past the 5.2 LTS. Keep CI in sync when a check is added here.
 
-Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (DEBUG only) → "Clima Demo Climatização" (HVAC) with technicians, services, today's and tomorrow's visits, one work order and one sent quote (its approval link is printed); owner `demo@atendepro.local`, staff `equipe@atendepro.local` and technician `tecnico@atendepro.local` (staff linked to Carlos Mendes, lands on `/hoje`), all with password `demo-atendepro`.
+Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (DEBUG only) → "Clima Demo Climatização" (HVAC) with technicians, services, today's and tomorrow's visits, one work order and one sent quote (its approval link is printed); owner `demo@servora.local`, staff `equipe@servora.local` and technician `tecnico@servora.local` (staff linked to Carlos Mendes, lands on `/hoje`), all with password `demo-servora`.
 
 ## Django Core conventions (`core_saas/`)
 
@@ -95,7 +95,7 @@ Demo data for local login: `uv run python manage.py seed_demo` in `core_saas/` (
 
 - Package `app/`, one subpackage per module from `docs/architecture.md` as it becomes needed (currently `channels`, `conversations`, `integration_logs`, `webhooks`, `delivery`, `automations`, `internal`). Import every model in `app/models.py` so Alembic/tests see it.
 - Layers are enforced by import-linter (`pyproject.toml`, run in CI): entry points (`main`/`worker`/`cli`) → `webhooks` | `internal` → `automations` → `delivery` → `conversations` | `integration_logs` → `channels` → `core_client` | `crypto` | `ratelimit` → `db` → `config`; each layer imports only those below. Only `core_client`, `channels` and `delivery` import `httpx` directly.
-- Own database (`atendepro_messaging`); Core data (`tenant_id`, `customer_id`) are plain UUID columns, no cross-DB FKs. Anything owned by the Core goes through `app/core_client.py` (`CoreClient`, `CoreDep`); it raises `CoreError`, and callers must degrade gracefully (never drop an inbound message because the Core is down).
+- Own database (`servora_messaging`); Core data (`tenant_id`, `customer_id`) are plain UUID columns, no cross-DB FKs. Anything owned by the Core goes through `app/core_client.py` (`CoreClient`, `CoreDep`); it raises `CoreError`, and callers must degrade gracefully (never drop an inbound message because the Core is down).
 - Webhooks: `POST /webhooks/{webhook_key}` → `ChannelAccount` (gives `tenant_id`) → adapter verifies HMAC → adapter parses to `InboundEvent`s → `webhooks/service.py::ingest_events`. Idempotency via unique `(channel_account_id, external_event_id)` with `ON CONFLICT DO NOTHING`; each event is processed in a savepoint and logged in `webhook_events`. Unauthenticated requests store nothing.
 - Outbound messages use the outbox: `delivery.service.queue_message` stores them `queued` in the same transaction; the arq worker (`app/worker.py`) delivers with retries and logs each try in `delivery_attempts`. Automations live in `app/automations/` (confirmations: request text, SIM/NÃO parsing, consent per channel) and never change Core data except through its internal API. Webhooks are rate-limited per URL key in Redis (`app/ratelimit.py`, fails open; off when `REDIS_URL` is empty).
 - New channels implement the `ChannelAdapter` protocol (`verify_signature`, `parse`, `send`) (`app/channels/base.py`) and register in `app/channels/registry.py`; accounts of unregistered channels answer 501. Only `generic` exists now.

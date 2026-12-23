@@ -1,4 +1,4 @@
-# AtendePro
+# Servora
 
 Sistema para pequenas empresas de serviços técnicos (climatização e refrigeração,
 assistência técnica, controle de pragas, manutenção predial e residencial, elétrica e
@@ -136,13 +136,13 @@ uv run arq app.worker.WorkerSettings   # worker: pedidos de confirmação e entr
 
 O `seed_demo` cria a "Clima Demo Climatização", com técnicos, serviços, visitas de hoje e
 amanhã, uma OS e um orçamento esperando o cliente (o link de aprovação aparece na saída do
-comando). Logins de demonstração (senha `demo-atendepro`):
+comando). Logins de demonstração (senha `demo-servora`):
 
 | E-mail | Papel |
 |---|---|
-| `demo@atendepro.local` | Proprietário |
-| `equipe@atendepro.local` | Equipe (escritório) |
-| `tecnico@atendepro.local` | Equipe, ligado ao técnico Carlos Mendes (abre na tela "Hoje") |
+| `demo@servora.local` | Proprietário |
+| `equipe@servora.local` | Equipe (escritório) |
+| `tecnico@servora.local` | Equipe, ligado ao técnico Carlos Mendes (abre na tela "Hoje") |
 
 ## Testes e qualidade
 

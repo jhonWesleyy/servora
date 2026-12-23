@@ -12,7 +12,7 @@ export function RouteError() {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-md">
-        <p className="text-[15px] font-semibold tracking-tight text-brand-fg">AtendePro</p>
+        <p className="text-[15px] font-semibold tracking-tight text-brand-fg">Servora</p>
         <h1 className="mt-6 text-2xl font-semibold tracking-tight">
           {notFound ? 'Página não encontrada' : outdated ? 'O sistema foi atualizado' : 'Algo deu errado nesta tela'}
         </h1>

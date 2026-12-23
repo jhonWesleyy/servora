@@ -1,4 +1,4 @@
-"""Autenticação da API interna (`/internal/v1/`): só outros serviços do AtendePro.
+"""Autenticação da API interna (`/internal/v1/`): só outros serviços do Servora.
 
 Usa o mesmo token compartilhado do Core (`INTERNAL_SERVICE_TOKEN`). Quem chama informa
 `tenant_id` explicitamente; toda consulta daqui filtra por ele.

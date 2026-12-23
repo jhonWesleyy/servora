@@ -4,7 +4,7 @@ from cryptography.fernet import Fernet
 
 # Must be set before `app` is imported: the engine is built from settings at import time.
 os.environ["DATABASE_URL"] = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql+asyncpg://atendepro:atendepro@localhost:5432/atendepro_messaging_test"
+    "TEST_DATABASE_URL", "postgresql+asyncpg://servora:servora@localhost:5432/servora_messaging_test"
 )
 os.environ["INTERNAL_SERVICE_TOKEN"] = "token-de-teste"
 os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()

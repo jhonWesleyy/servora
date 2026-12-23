@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
 
 
-app = FastAPI(title="AtendePro Messaging & AI", lifespan=lifespan)
+app = FastAPI(title="Servora Messaging & AI", lifespan=lifespan)
 # Sem Redis até o lifespan rodar (e nos testes, que não o executam): limite desligado.
 app.state.webhook_limiter = RateLimiter(None, get_settings().webhook_rate_limit_per_minute)
 app.include_router(webhooks_router)

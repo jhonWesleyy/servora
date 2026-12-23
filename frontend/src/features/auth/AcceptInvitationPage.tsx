@@ -112,7 +112,7 @@ function AcceptForm({
       <h1 className="mt-6 text-2xl font-semibold tracking-tight">Entrar em {invitation.tenant_name}</h1>
       <p className="mt-1 text-sm text-graphite">
         Você foi convidado como {ROLE_LABELS[invitation.role].toLowerCase()}.{' '}
-        {newAccount ? 'Crie sua senha para começar.' : 'Você já tem conta no AtendePro: confirme sua senha.'}
+        {newAccount ? 'Crie sua senha para começar.' : 'Você já tem conta no Servora: confirme sua senha.'}
         {invitation.has_account && (
           <>
             {' '}
@@ -125,7 +125,7 @@ function AcceptForm({
       {invitation.unconfirmed_account && (
         <p className="mt-4 rounded-md bg-brand-soft px-3 py-2 text-sm">
           {useCurrentPassword
-            ? 'Entre com a senha que você já usa no AtendePro para manter seus outros acessos.'
+            ? 'Entre com a senha que você já usa no Servora para manter seus outros acessos.'
             : 'Este e-mail já tem uma conta. Se você sabe a senha dela, use-a para manter seus outros acessos. Criar uma nova senha desativa os acessos anteriores.'}{' '}
           <button
             type="button"

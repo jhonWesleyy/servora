@@ -2,16 +2,16 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: atendepro
-      POSTGRES_USER: atendepro
-      POSTGRES_PASSWORD: atendepro
+      POSTGRES_DB: servora
+      POSTGRES_USER: servora
+      POSTGRES_PASSWORD: servora
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U atendepro -d atendepro"]
+      test: ["CMD-SHELL", "pg_isready -U servora -d servora"]
       interval: 5s
       timeout: 3s
       retries: 10

@@ -1,4 +1,4 @@
-"""API interna para os outros serviços do AtendePro (`/internal/v1/`).
+"""API interna para os outros serviços do Servora (`/internal/v1/`).
 
 Quem chama são serviços confiáveis, autenticados por um token compartilhado
 (`INTERNAL_SERVICE_TOKEN`). Eles informam a empresa explicitamente porque já a

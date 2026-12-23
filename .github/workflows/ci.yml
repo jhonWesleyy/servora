@@ -26,12 +26,12 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: atendepro
-          POSTGRES_USER: atendepro
-          POSTGRES_PASSWORD: atendepro
+          POSTGRES_DB: servora
+          POSTGRES_USER: servora
+          POSTGRES_PASSWORD: servora
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U atendepro -d atendepro"
+          --health-cmd "pg_isready -U servora -d servora"
           --health-interval 5s --health-timeout 3s --health-retries 10
     # Valores só de teste, iguais aos do .env.example; o .env de verdade nunca vai para o repositório.
     # Com DEBUG desligado o Django redirecionaria tudo para HTTPS e os testes de API cairiam no 301.
@@ -39,7 +39,7 @@ jobs:
       DJANGO_DEBUG: "true"
       DJANGO_SECRET_KEY: ci-somente-teste
       INTERNAL_SERVICE_TOKEN: ci-somente-teste
-      DATABASE_URL: postgres://atendepro:atendepro@localhost:5432/atendepro
+      DATABASE_URL: postgres://servora:servora@localhost:5432/servora
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -72,18 +72,18 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: atendepro_messaging
-          POSTGRES_USER: atendepro
-          POSTGRES_PASSWORD: atendepro
+          POSTGRES_DB: servora_messaging
+          POSTGRES_USER: servora
+          POSTGRES_PASSWORD: servora
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U atendepro -d atendepro_messaging"
+          --health-cmd "pg_isready -U servora -d servora_messaging"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       INTERNAL_SERVICE_TOKEN: ci-somente-teste
-      DATABASE_URL: postgresql+asyncpg://atendepro:atendepro@localhost:5432/atendepro_messaging
-      TEST_DATABASE_URL: postgresql+asyncpg://atendepro:atendepro@localhost:5432/atendepro_messaging_test
-      PGPASSWORD: atendepro
+      DATABASE_URL: postgresql+asyncpg://servora:servora@localhost:5432/servora_messaging
+      TEST_DATABASE_URL: postgresql+asyncpg://servora:servora@localhost:5432/servora_messaging_test
+      PGPASSWORD: servora
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -93,7 +93,7 @@ jobs:
       - run: uv sync --locked
       # Mesmo papel do docker/postgres/init.sql: o banco dos testes fica separado do das migrações.
       - name: Banco de testes
-        run: psql -h localhost -U atendepro -d atendepro_messaging -c "CREATE DATABASE atendepro_messaging_test"
+        run: psql -h localhost -U servora -d servora_messaging -c "CREATE DATABASE servora_messaging_test"
       # Chave nova a cada execução: só precisa ser uma chave Fernet válida.
       - name: Chave de criptografia descartável
         run: echo "ENCRYPTION_KEY=$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" >> "$GITHUB_ENV"

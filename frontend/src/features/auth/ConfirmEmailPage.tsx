@@ -29,7 +29,7 @@ export function ConfirmEmailPage() {
       <AuthFrame>
         <h1 className="mt-6 text-2xl font-semibold tracking-tight">Entre para confirmar seu e-mail</h1>
         <p className="mt-2 text-sm text-graphite">
-          Entre com a sua senha do AtendePro e o e-mail é confirmado em seguida.
+          Entre com a sua senha do Servora e o e-mail é confirmado em seguida.
         </p>
         <Button asChild className="mt-6 h-10 w-full">
           <Link to="/entrar" state={{ from: location.pathname }}>
@@ -81,7 +81,7 @@ function Confirmation() {
       ) : (
         <>
           <h1 className="mt-6 text-2xl font-semibold tracking-tight">E-mail confirmado</h1>
-          <p className="mt-2 text-sm text-graphite">{confirmation.data.email} está confirmado na sua conta do AtendePro.</p>
+          <p className="mt-2 text-sm text-graphite">{confirmation.data.email} está confirmado na sua conta do Servora.</p>
         </>
       )}
       {!confirmation.isPending && (

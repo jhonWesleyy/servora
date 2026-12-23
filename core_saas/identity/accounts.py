@@ -28,7 +28,7 @@ def send_email_confirmation(user: User) -> None:
     queue_email(
         "identity.email_confirmation",
         to=user.email,
-        subject="Confirme seu e-mail no AtendePro",
+        subject="Confirme seu e-mail no Servora",
         template="email_confirmation",
         context={
             "first_name": first_name(user),
@@ -53,7 +53,7 @@ def send_password_reset(user: User) -> None:
     queue_email(
         "identity.password_reset",
         to=user.email,
-        subject="Crie uma nova senha no AtendePro",
+        subject="Crie uma nova senha no Servora",
         template="password_reset",
         context={
             "first_name": first_name(user),

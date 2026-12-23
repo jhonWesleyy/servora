@@ -1,6 +1,6 @@
 # Plano de engenharia
 
-Melhorias de engenharia para o AtendePro, em etapas que podem ser seguidas uma de cada vez.
+Melhorias de engenharia para o Servora, em etapas que podem ser seguidas uma de cada vez.
 Parte delas veio da comparação com o FlowOps (disciplina de fronteiras, observabilidade,
 eventos e inteligência operacional); o resto saiu de um levantamento do próprio código em
 2026-11-03.

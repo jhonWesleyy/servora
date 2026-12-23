@@ -15,7 +15,7 @@ O ADR 0001 definiu o FastAPI Messaging & AI como servico separado, com PostgreSQ
 
 ## Decisao
 
-- Cada servico tem seu proprio database no mesmo cluster PostgreSQL: `atendepro` (Django) e `atendepro_messaging` (FastAPI). Nao existem chaves estrangeiras entre eles; o FastAPI guarda `tenant_id` e `customer_id` como UUIDs simples.
+- Cada servico tem seu proprio database no mesmo cluster PostgreSQL: `servora` (Django) e `servora_messaging` (FastAPI). Nao existem chaves estrangeiras entre eles; o FastAPI guarda `tenant_id` e `customer_id` como UUIDs simples.
 - O FastAPI usa SQLAlchemy async e Alembic para o proprio schema.
 - O Django expoe uma API interna em `/internal/v1/`, separada da API publica `/api/v1/`. O primeiro contrato e `POST /internal/v1/customers/resolve/`: busca o cliente pelo telefone ou cria um lead (`lead.created_from_conversation`).
 - Autenticacao servico-a-servico por token compartilhado (`INTERNAL_SERVICE_TOKEN`) no header `Authorization: Bearer`, comparado em tempo constante. Tokens JWT de usuarios nao sao aceitos na API interna.

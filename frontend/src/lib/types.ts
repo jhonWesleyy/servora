@@ -59,7 +59,7 @@ export interface InvitationPreview {
   tenant_name: string
   email: string
   role: Role
-  /** O e-mail já tem conta no AtendePro: o aceite pede a senha dela (a não ser que a conta não
+  /** O e-mail já tem conta no Servora: o aceite pede a senha dela (a não ser que a conta não
    * esteja confirmada e o link tenha vindo do e-mail, quando o dono do endereço cria a senha). */
   has_account: boolean
   /** Conta não confirmada aberta pelo link do e-mail: dá para entrar com a senha atual (mantém os
