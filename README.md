@@ -1,3 +1,5 @@
+> Versão de portfólio. O desenvolvimento do produto continua em um repositório privado.
+
 # Servora
 
 Sistema para pequenas empresas de serviços técnicos (climatização e refrigeração,
